@@ -58,34 +58,50 @@ fn restrict_permissions(_path: &std::path::Path) -> Result<(), String> {
 }
 
 pub(crate) fn encrypt(app: &AppHandle, plaintext: &str) -> Result<String, String> {
+    Ok(BASE64.encode(encrypt_bytes(app, plaintext.as_bytes())?))
+}
+
+pub(crate) fn encrypt_bytes(app: &AppHandle, plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let key = data_key(app)?;
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
+    encrypt_with_key(&key, plaintext)
+}
+
+fn encrypt_with_key(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
     let mut nonce_bytes = [0u8; NONCE_LEN];
     OsRng.fill_bytes(&mut nonce_bytes);
     let nonce = Nonce::from_slice(&nonce_bytes);
     let ciphertext = cipher
-        .encrypt(nonce, plaintext.as_bytes())
+        .encrypt(nonce, plaintext)
         .map_err(|_| "Could not encrypt the stored value.".to_string())?;
     let mut combined = nonce_bytes.to_vec();
     combined.extend_from_slice(&ciphertext);
-    Ok(BASE64.encode(combined))
+    Ok(combined)
 }
 
 pub(crate) fn decrypt(app: &AppHandle, encoded: &str) -> Result<String, String> {
     let combined = BASE64
         .decode(encoded.as_bytes())
         .map_err(|_| "The stored value is not valid encrypted data.".to_string())?;
+    let plaintext = decrypt_bytes(app, &combined)?;
+    String::from_utf8(plaintext).map_err(|_| "The decrypted value is not valid text.".to_string())
+}
+
+pub(crate) fn decrypt_bytes(app: &AppHandle, combined: &[u8]) -> Result<Vec<u8>, String> {
+    decrypt_with_key(&data_key(app)?, combined)
+}
+
+fn decrypt_with_key(key: &[u8; 32], combined: &[u8]) -> Result<Vec<u8>, String> {
     if combined.len() <= NONCE_LEN {
         return Err("The stored encrypted value is incomplete.".to_string());
     }
     let (nonce_bytes, ciphertext) = combined.split_at(NONCE_LEN);
-    let key = data_key(app)?;
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
     let nonce = Nonce::from_slice(nonce_bytes);
     let plaintext = cipher
         .decrypt(nonce, ciphertext)
         .map_err(|_| "Could not decrypt the stored value.".to_string())?;
-    String::from_utf8(plaintext).map_err(|_| "The decrypted value is not valid text.".to_string())
+    Ok(plaintext)
 }
 
 #[cfg(test)]
@@ -98,5 +114,19 @@ mod tests {
         let encoded = BASE64.encode(&combined);
         let decoded = BASE64.decode(encoded.as_bytes()).unwrap();
         assert_eq!(decoded.len(), NONCE_LEN + 16);
+    }
+
+    #[test]
+    fn encrypted_binary_round_trips_and_rejects_tampering() {
+        let key = [7; 32];
+        let ciphertext = encrypt_with_key(&key, &[0, 1, 2, 255]).unwrap();
+        assert_eq!(
+            decrypt_with_key(&key, &ciphertext).unwrap(),
+            vec![0, 1, 2, 255]
+        );
+
+        let mut tampered = ciphertext;
+        *tampered.last_mut().unwrap() ^= 1;
+        assert!(decrypt_with_key(&key, &tampered).is_err());
     }
 }

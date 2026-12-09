@@ -12,7 +12,7 @@ Quick SMTP setup is available for Gmail, Zoho Mail, Outlook.com, and Microsoft 3
 2. Copy `.env.example` to `.env.local` and set `VITE_GOOGLE_CLIENT_ID` to that client ID. Google documents the Desktop app client secret as optional, but if the token endpoint reports it missing, set `VITE_GOOGLE_CLIENT_SECRET` to the secret for that same Desktop app client.
 3. Restart the dev server or rebuild the app.
 
-Google sign-in is optional. Timeless uses a PKCE authorization flow in the system browser and requests Gmail read-only access plus Google profile access to show the account name and photo in the sidebar. Existing Gmail connections must sign out and reconnect to grant profile access. Desktop OAuth clients are public clients; any client secret configured in `.env.local` is bundled with the app and cannot be kept confidential. Use only a Desktop app client, never a confidential Web app client secret. The dashboard counts today's inbox replies whose `In-Reply-To` or `References` headers match sent Message-IDs from the connected Gmail address. The Follow up section fetches matching reply text only when opened; reply content is not stored. Follow-ups are composed in Timeless and sent through the configured SMTP account. Google account details and the refresh token are stored with local encryption in the bundled SQLite database. Gmail OAuth must be configured and tested in your own Google Cloud project.
+Google sign-in is optional. Timeless uses a PKCE authorization flow in the system browser and requests Gmail read-only access plus Google profile access to show the account name and photo in the sidebar. Existing Gmail connections must sign out and reconnect to grant profile access. Desktop OAuth clients are public clients; any client secret configured in `.env.local` is bundled with the app and cannot be kept confidential. Use only a Desktop app client, never a confidential Web app client secret. The dashboard counts today's inbox replies whose `In-Reply-To` or `References` headers match sent Message-IDs from the connected Gmail address. Follow up scans matching Gmail history and groups active conversations into New, Pending, and Ignored; pending and ignored choices persist and ignored conversations can be restored. Full thread headers, text/HTML bodies, and attachments are encrypted in local SQLite. The archive is capped at 5 GB and has no age-based cleanup; use the trash button to clear it. Cached threads remain visible while the workspace refreshes every five minutes or on demand, without fetching again when navigating to Follow up. Reply within a conversation to send through the configured SMTP account with email thread headers. Google account details, the refresh token, and saved mail are encrypted locally. Gmail OAuth must be configured and tested in your own Google Cloud project.
 
 Successful sent receipts (up to 5,000) are stored locally in a bundled SQLite database under the app data directory. Templates, contacts, preferences, tasks, and saved website searches are stored there too; existing webview storage and the previous JSON sent-mail history are imported on first load. The dashboard sent count can be filtered by today, this week (Monday-start), this month, or this year using the computer's local calendar.
 
@@ -31,6 +31,18 @@ The Web scraper section scans up to 20 pages linked from a public website URL fo
 - `npm run check:file-length` — verify the maintained-file 403-line limit.
 - `cd src-tauri && cargo check` — check the desktop backend.
 - `cd src-tauri && cargo test` — run backend unit tests.
+
+## Build and download the desktop app
+
+From the project root, build the packaged app with:
+
+```bash
+npm run tauri -- build
+```
+
+On Apple Silicon macOS, this creates `src-tauri/target/release/bundle/dmg/Timeless_0.1.0_aarch64.dmg`. Other platform bundles are written under `src-tauri/target/release/bundle/`.
+
+For user downloads, publish the generated installer as a GitHub release, then share the [Timeless releases page](https://github.com/justaquib/timeless/releases). No release build is published there yet.
 
 ## Project documentation
 

@@ -1,53 +1,108 @@
-import { Mail, MessageSquareReply, RefreshCw, Send } from "lucide-react";
-import type { GmailReply } from "../domain/mailer";
+import { Mail, MessageSquareReply, RefreshCw, Trash2 } from "lucide-react";
+import type {
+  GmailReplyAttachment,
+  GmailReplyFollowUpStatus,
+  GmailReplyThread,
+  GmailThreadMessage,
+} from "../domain/mailer";
+import type {
+  GmailFollowUpCategory,
+  GmailFollowUpGroups,
+} from "../domain/gmailFollowUp";
+import { GmailReplyThreadPanel } from "./GmailReplyThreadPanel";
+import { formatReceivedAt } from "./replyFormatting";
 
-function formatReceivedAt(timestamp: number) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(timestamp);
+function latestIncomingMessage(thread: GmailReplyThread) {
+  return [...thread.messages].reverse().find((message) => !message.isFromUser);
 }
 
 export function RepliesView({
-  replies,
+  threads,
+  categories,
+  category,
+  selectedThreadStatus,
+  selectedThread,
   loading,
+  refreshing,
   error,
   connected,
+  draft,
+  replySending,
+  smtpReady,
+  smtpFromEmail,
+  signature,
   onRefresh,
+  onCategoryChange,
+  onUpdateFollowUpStatus,
+  onClearSavedMail,
   onConnect,
   onReconnect,
-  onFollowUp,
+  onSelectThread,
+  onDraftChange,
+  onSendReply,
+  onDownloadAttachment,
 }: {
-  replies: GmailReply[];
+  threads: GmailReplyThread[];
+  categories: GmailFollowUpGroups;
+  category: GmailFollowUpCategory;
+  selectedThreadStatus?: GmailReplyFollowUpStatus;
+  selectedThread: GmailReplyThread | null;
   loading: boolean;
+  refreshing: boolean;
   error: string | null;
   connected: boolean;
+  draft: string;
+  replySending: boolean;
+  smtpReady: boolean;
+  smtpFromEmail?: string;
+  signature: {
+    text: string;
+    included: boolean;
+    automatic: boolean;
+    onToggle: () => void;
+  };
   onRefresh: () => void;
+  onCategoryChange: (category: GmailFollowUpCategory) => void;
+  onUpdateFollowUpStatus: (
+    threadId: string,
+    status: GmailReplyFollowUpStatus | null,
+  ) => void;
+  onClearSavedMail: () => void;
   onConnect: () => void;
   onReconnect: () => void;
-  onFollowUp: (reply: GmailReply) => void;
+  onSelectThread: (threadId: string) => void;
+  onDraftChange: (body: string) => void;
+  onSendReply: (thread: GmailReplyThread, body: string) => Promise<boolean>;
+  onDownloadAttachment: (
+    thread: GmailReplyThread,
+    message: GmailThreadMessage,
+    attachment: GmailReplyAttachment,
+  ) => void;
 }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900">Replies received today</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Replies to messages sent from your connected Gmail account.
-          </p>
-        </div>
-        {connected && (
+      {connected && (
+        <header className="flex justify-end gap-1 border-b border-slate-100 px-5 py-3">
+          <button
+            aria-label="Clear saved Gmail mail"
+            className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+            onClick={onClearSavedMail}
+            title="Clear locally saved Gmail conversations and attachments"
+            type="button"
+          >
+            <Trash2 size={15} />
+          </button>
           <button
             aria-label="Refresh Gmail replies"
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-            disabled={loading}
+            disabled={refreshing}
             onClick={onRefresh}
             type="button"
           >
-            <RefreshCw className={loading ? "animate-spin" : ""} size={15} />
+            <RefreshCw className={refreshing ? "animate-spin" : ""} size={15} />
           </button>
-        )}
-      </header>
+        </header>
+      )}
       {error && (
         <div className="border-b border-rose-100 bg-rose-50 px-5 py-3">
           <p className="text-xs text-rose-700">{error}</p>
@@ -74,48 +129,123 @@ export function RepliesView({
             Connect Gmail
           </button>
         </div>
-      ) : loading && !replies.length ? (
+      ) : loading && !threads.length ? (
         <div className="px-5 py-14 text-center text-sm text-slate-500">Checking Gmail for replies…</div>
-      ) : replies.length ? (
-        <div className="divide-y divide-slate-100">
-          {replies.map((reply) => (
-            <article className="px-5 py-4" key={reply.id}>
-              <div className="flex flex-wrap items-start gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                  <MessageSquareReply size={17} />
+      ) : (
+        <>
+          <nav aria-label="Follow up categories" className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3">
+            {([
+              ["new", "New"],
+              ["pending", "Pending"],
+              ["ignored", "Ignored"],
+              ["all", "All"],
+            ] as const).map(([id, label]) => (
+              <button
+                aria-pressed={category === id}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                  category === id
+                    ? "bg-violet-100 text-violet-800"
+                    : "text-slate-500 hover:bg-slate-100"
+                }`}
+                key={id}
+                onClick={() => onCategoryChange(id)}
+                type="button"
+              >
+                {label} <span className="ml-1 opacity-70">{categories[id].length}</span>
+              </button>
+            ))}
+            <p className="ml-auto self-center text-[11px] text-slate-400">
+              Conversations are saved encrypted on this device.
+            </p>
+          </nav>
+          {threads.length ? (
+            <div className="grid min-h-[560px] md:grid-cols-[minmax(230px,0.75fr)_minmax(0,1.5fr)]">
+              <nav aria-label={`${category} follow-ups`} className="border-b border-slate-100 md:border-b-0 md:border-r">
+                {threads.map((thread) => {
+                  const latestReply = latestIncomingMessage(thread);
+                  const selected = selectedThread?.id === thread.id;
+                  return (
+                    <button
+                      aria-current={selected ? "true" : undefined}
+                      className={`w-full border-b border-slate-100 px-4 py-4 text-left transition hover:bg-slate-50 ${
+                        selected ? "bg-violet-50/70" : "bg-white"
+                      }`}
+                      key={thread.id}
+                      onClick={() => onSelectThread(thread.id)}
+                      type="button"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="truncate text-xs font-semibold text-slate-800">
+                          {latestReply?.fromName || latestReply?.fromEmail || thread.replyToEmail}
+                        </p>
+                        <time className="shrink-0 text-[10px] text-slate-400">
+                          {formatReceivedAt(thread.receivedAt)}
+                        </time>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-medium text-slate-700">
+                        {thread.subject || "(no subject)"}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500">
+                        {latestReply?.body || "No readable text in this reply."}
+                      </p>
+                    </button>
+                  );
+                })}
+              </nav>
+              {selectedThread ? (
+                <GmailReplyThreadPanel
+                  draft={draft}
+                  onDraftChange={onDraftChange}
+                  onDownloadAttachment={onDownloadAttachment}
+                  onSendReply={onSendReply}
+                  onUpdateFollowUpStatus={onUpdateFollowUpStatus}
+                  replySending={replySending}
+                  signature={signature}
+                  smtpFromEmail={smtpFromEmail}
+                  smtpReady={smtpReady}
+                  status={selectedThreadStatus}
+                  thread={selectedThread}
+                />
+              ) : (
+                <div className="flex items-center justify-center p-8 text-center text-sm text-slate-500">
+                  <MessageSquareReply className="mr-2 text-slate-300" size={18} />
+                  Select a conversation to open its thread.
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-800">
-                    {reply.fromName || reply.fromEmail}
-                  </p>
-                  {reply.fromName && <p className="truncate text-xs text-slate-500">{reply.fromEmail}</p>}
-                  <p className="mt-1 truncate text-xs font-medium text-slate-700">{reply.subject || "(no subject)"}</p>
-                </div>
-                <time className="shrink-0 text-[11px] text-slate-400" dateTime={new Date(reply.receivedAt).toISOString()}>
-                  {formatReceivedAt(reply.receivedAt)}
-                </time>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center px-6 py-14 text-center">
+              <MessageSquareReply className="text-slate-300" size={22} />
+              <p className="mt-3 text-sm font-semibold text-slate-800">
+                {category === "new"
+                  ? "No new follow-ups"
+                  : category === "pending"
+                    ? "No pending follow-ups"
+                    : category === "ignored"
+                      ? "No ignored conversations"
+                      : "No conversations"}
+              </p>
+              <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
+                {category === "new"
+                  ? "New replies across your Gmail history will appear here until you reply, defer, or ignore them."
+                  : category === "pending"
+                    ? "Move a new conversation here when you want to follow up later."
+                    : category === "ignored"
+                      ? "Ignored conversations stay here until you restore them."
+                      : "Matching conversations from your Gmail history will appear here."}
+              </p>
+              {category === "new" && categories.all.length > 0 && (
                 <button
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  onClick={() => onFollowUp(reply)}
+                  className="mt-4 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={() => onCategoryChange("all")}
                   type="button"
                 >
-                  <Send size={13} /> Follow up
+                  Show all conversations
                 </button>
-              </div>
-              <p className="ml-12 mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">
-                {reply.body || "No readable text in this reply."}
-              </p>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="flex flex-col items-center px-6 py-14 text-center">
-          <MessageSquareReply className="text-slate-300" size={22} />
-          <p className="mt-3 text-sm font-semibold text-slate-800">No replies found today</p>
-          <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
-            Replies to messages sent from this Gmail account will show up here.
-          </p>
-        </div>
+              )}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

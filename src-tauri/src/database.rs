@@ -51,6 +51,7 @@ pub(crate) fn open(app: &AppHandle) -> Result<Connection, String> {
              CREATE TABLE IF NOT EXISTS vault_hidden_items (id TEXT PRIMARY KEY, encrypted_data TEXT NOT NULL);",
         )
         .map_err(|error| format!("Could not initialize workspace database: {error}"))?;
+    crate::gmail_reply_archive::initialize(&connection)?;
     ensure_vault_columns(&connection)?;
     Ok(connection)
 }

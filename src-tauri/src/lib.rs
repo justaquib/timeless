@@ -18,6 +18,7 @@ mod database;
 mod gmail;
 mod gmail_auth;
 mod gmail_auth_callback;
+mod gmail_reply_archive;
 mod gmail_replies;
 mod mail_limits;
 mod mail_sending;
@@ -296,6 +297,9 @@ pub fn run() {
             gmail_auth::disconnect_gmail,
             gmail_replies::get_gmail_reply_count,
             gmail_replies::get_gmail_replies,
+            gmail_replies::get_gmail_reply_attachment,
+            gmail_replies::clear_saved_gmail_mail,
+            gmail_replies::reply_status::set_gmail_reply_status,
             gmail_replies::recover_gmail_sent_mail,
             web_scraping::fetch_scrape_page,
             save_smtp_settings,

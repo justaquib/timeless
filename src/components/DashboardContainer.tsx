@@ -36,7 +36,8 @@ export function DashboardContainer({
       recentSent={recentSent}
       replyCount={gmailAccount ? repliesQuery.data ?? 0 : null}
       replyError={repliesQuery.error ? String(repliesQuery.error) : null}
-      repliesLoading={Boolean(gmailAccount && repliesQuery.isFetching)}
+      repliesLoading={Boolean(gmailAccount && repliesQuery.isLoading)}
+      repliesRefreshing={repliesQuery.isFetching}
       sentCount={sentCount}
       sentPeriod={sentPeriod}
     />

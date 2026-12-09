@@ -1,15 +1,17 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   GmailAuthAccount,
+  GmailReplyFollowUpStatus,
+  GmailReplyFetchResult,
   MailSendQuota,
   MailSendReceipt,
   MailAttachment,
   EmailCopyRecipients,
   PublicSmtpSettings,
-  GmailReply,
   SentMailRecord,
   SmtpFormValues,
 } from "../domain/mailer";
+import { googleClientId, googleClientSecret } from "../config";
 
 export function getSentMailHistory(localRecords: SentMailRecord[]) {
   return invoke<SentMailRecord[]>("get_sent_mail_history", { localRecords });
@@ -74,20 +76,70 @@ export function disconnectGmail() {
 export function getGmailReplies({
   clientId,
   clientSecret,
+  accountEmail,
   sentMessageIds,
-  dayStart,
+  cacheScope,
+  earliestSentAt,
+  forceRefresh,
 }: {
   clientId: string;
   clientSecret: string;
+  accountEmail: string;
   sentMessageIds: string[];
-  dayStart: number;
+  cacheScope: number;
+  earliestSentAt: number;
+  forceRefresh: boolean;
 }) {
-  return invoke<GmailReply[]>("get_gmail_replies", {
+  return invoke<GmailReplyFetchResult>("get_gmail_replies", {
     clientId,
     clientSecret,
+    accountEmail,
     sentMessageIds,
-    dayStart,
+    cacheScope,
+    earliestSentAt,
+    forceRefresh,
   });
+}
+
+export function setGmailReplyStatus({
+  accountEmail,
+  threadId,
+  status,
+}: {
+  accountEmail: string;
+  threadId: string;
+  status: GmailReplyFollowUpStatus | null;
+}) {
+  return invoke<void>("set_gmail_reply_status", {
+    accountEmail,
+    threadId,
+    status,
+  });
+}
+
+export function getGmailReplyAttachment({
+  accountEmail,
+  threadId,
+  messageId,
+  attachmentId,
+}: {
+  accountEmail: string;
+  threadId: string;
+  messageId: string;
+  attachmentId: string;
+}) {
+  return invoke<number[]>("get_gmail_reply_attachment", {
+    clientId: googleClientId,
+    clientSecret: googleClientSecret,
+    accountEmail,
+    threadId,
+    messageId,
+    attachmentId,
+  });
+}
+
+export function clearSavedGmailMail(accountEmail: string) {
+  return invoke<void>("clear_saved_gmail_mail", { accountEmail });
 }
 
 export function getGmailReplyCount({
@@ -126,6 +178,8 @@ export function sendEmail({
   subject,
   body,
   attachments,
+  inReplyTo,
+  references = [],
 }: EmailCopyRecipients & {
   dailyLimit: number;
   toEmail: string;
@@ -133,6 +187,8 @@ export function sendEmail({
   subject: string;
   body: string;
   attachments: MailAttachment[];
+  inReplyTo?: string;
+  references?: string[];
 }) {
   return invoke<MailSendReceipt>("send_email", {
     dailyLimit,
@@ -143,6 +199,8 @@ export function sendEmail({
     subject,
     body,
     attachments,
+    inReplyTo,
+    references,
   });
 }
 

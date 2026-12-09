@@ -22,6 +22,7 @@ export function DashboardView({
   replyCount,
   gmailAccount,
   repliesLoading,
+  repliesRefreshing,
   replyError,
   recentSent,
   onRefreshReplies,
@@ -36,6 +37,7 @@ export function DashboardView({
   replyCount: number | null;
   gmailAccount?: string;
   repliesLoading: boolean;
+  repliesRefreshing: boolean;
   replyError: string | null;
   recentSent: SentMailRecord[];
   onRefreshReplies: () => void;
@@ -108,12 +110,12 @@ export function DashboardView({
               </button>
               <button
                 aria-label="Refresh Gmail replies"
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:animate-spin"
-                disabled={repliesLoading}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                disabled={repliesRefreshing}
                 onClick={onRefreshReplies}
                 type="button"
               >
-                <RefreshCw size={15} />
+                <RefreshCw className={repliesRefreshing ? "animate-spin" : ""} size={15} />
               </button>
             </div>}
           </div>

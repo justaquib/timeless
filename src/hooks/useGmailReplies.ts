@@ -1,57 +1,117 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { googleClientId, googleClientSecret } from "../config";
-import type { SentMailRecord } from "../domain/mailer";
-import { getGmailReplies } from "../services/mailerApi";
+import type {
+  GmailReplyFetchResult,
+  GmailReplyFollowUpStatus,
+  SentMailRecord,
+} from "../domain/mailer";
+import { getGmailReplies, setGmailReplyStatus } from "../services/mailerApi";
+import { gmailReplyQueryOptions } from "./gmailReplyQueryOptions";
 
-function localDayStart() {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  return Math.floor(date.getTime() / 1_000);
-}
-
-function millisecondsToTomorrow() {
-  const tomorrow = new Date();
-  tomorrow.setHours(24, 0, 0, 0);
-  return Math.max(1_000, tomorrow.getTime() - Date.now() + 250);
-}
+const ALL_HISTORY_CACHE_SCOPE = 0;
 
 export function useGmailReplies(
   gmailAccountEmail: string | undefined,
   sentMail: SentMailRecord[],
   enabled: boolean,
 ) {
-  const [dayStart, setDayStart] = useState(localDayStart);
-  const sentMessageIds = useMemo(
-    () =>
-      sentMail
-        .filter((message) => message.fromEmail.toLowerCase() === gmailAccountEmail?.toLowerCase())
-        .map((message) => message.messageId),
+  const queryClient = useQueryClient();
+  const accountMessages = useMemo(
+    () => sentMail.filter(
+      (message) => message.fromEmail.toLowerCase() === gmailAccountEmail?.toLowerCase(),
+    ),
     [gmailAccountEmail, sentMail],
   );
+  const sentMessageIds = useMemo(
+    () => accountMessages.map((message) => message.messageId),
+    [accountMessages],
+  );
+  const earliestSentAt = useMemo(
+    () => accountMessages.reduce(
+      (earliest, message) => Math.min(earliest, Math.floor(message.sentAt / 1_000)),
+      Number.POSITIVE_INFINITY,
+    ),
+    [accountMessages],
+  );
+  const earliestSentAtSeconds = Number.isFinite(earliestSentAt) ? earliestSentAt : 0;
+  const forceRefresh = useRef(false);
+  const hasLoaded = useRef(false);
+  const staleCacheRefreshKey = useRef<string | null>(null);
+  const archiveQueryIdentity = JSON.stringify([gmailAccountEmail, sentMessageIds]);
+  const queryKey = ["gmail-replies", gmailAccountEmail, sentMessageIds] as const;
 
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => setDayStart(localDayStart()),
-      millisecondsToTomorrow(),
-    );
-    return () => window.clearTimeout(timer);
-  }, [dayStart]);
-
-  return useQuery({
-    queryKey: ["gmail-replies", gmailAccountEmail, dayStart, sentMessageIds],
-    queryFn: () =>
-      sentMessageIds.length
-        ? getGmailReplies({
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const result = sentMessageIds.length
+        ? await getGmailReplies({
             clientId: googleClientId,
             clientSecret: googleClientSecret,
+            accountEmail: gmailAccountEmail ?? "",
             sentMessageIds,
-            dayStart,
+            cacheScope: ALL_HISTORY_CACHE_SCOPE,
+            earliestSentAt: earliestSentAtSeconds,
+            forceRefresh: forceRefresh.current || hasLoaded.current,
           })
-        : Promise.resolve([]),
+        : {
+            threads: [],
+            followUpStatuses: {},
+            cacheWarning: null,
+            refreshNeeded: false,
+          };
+      hasLoaded.current = true;
+      return result;
+    },
     enabled: Boolean(gmailAccountEmail) && enabled && isTauri(),
     retry: false,
-    staleTime: 120_000,
+    refetchOnMount: false,
+    ...gmailReplyQueryOptions,
   });
+  if (query.data) hasLoaded.current = true;
+
+  const refresh = async () => {
+    forceRefresh.current = true;
+    try {
+      return await query.refetch();
+    } finally {
+      forceRefresh.current = false;
+    }
+  };
+
+  const updateFollowUpStatus = async (
+    threadId: string,
+    status: GmailReplyFollowUpStatus | null,
+  ) => {
+    if (!gmailAccountEmail) return;
+    await setGmailReplyStatus({ accountEmail: gmailAccountEmail, threadId, status });
+    const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
+    queryClient.setQueryData<GmailReplyFetchResult>(queryKey, (current) => {
+      if (!current) return current;
+      const followUpStatuses = { ...current.followUpStatuses };
+      if (status) followUpStatuses[threadId] = status;
+      else delete followUpStatuses[threadId];
+      return { ...current, followUpStatuses };
+    }, { updatedAt });
+  };
+
+  useEffect(() => {
+    staleCacheRefreshKey.current = null;
+  }, [archiveQueryIdentity]);
+
+  useEffect(() => {
+    if (
+      !query.data?.refreshNeeded
+      || query.isFetching
+      || !enabled
+      || staleCacheRefreshKey.current === archiveQueryIdentity
+    ) {
+      return;
+    }
+    staleCacheRefreshKey.current = archiveQueryIdentity;
+    void refresh();
+  }, [archiveQueryIdentity, enabled, query.data?.refreshNeeded, query.isFetching]);
+
+  return { ...query, refresh, updateFollowUpStatus };
 }

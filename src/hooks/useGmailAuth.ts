@@ -126,6 +126,8 @@ export function useGmailAuth() {
   const signOut = async () => {
     await disconnectGmail();
     queryClient.setQueryData(gmailAuthQueryKey, null);
+    queryClient.removeQueries({ queryKey: ["gmail-replies"] });
+    queryClient.removeQueries({ queryKey: ["gmail-reply-count"] });
   };
 
   return {

@@ -5,15 +5,18 @@ use std::{
 };
 
 use lettre::{
+    message::{
+        header::{ContentType, InReplyTo, References},
+        Attachment, Mailbox, MultiPart, SinglePart,
+    },
     Message, Transport,
-    message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType},
 };
 use tauri::AppHandle;
 
 use super::{
-    MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MESSAGE_ID_SEQUENCE, MailAttachment, MailSendReceipt,
     attachment_directory, build_transport, safe_attachment_name, stored_settings,
-    validate_attachment_id,
+    validate_attachment_id, MailAttachment, MailSendReceipt, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES,
+    MESSAGE_ID_SEQUENCE,
 };
 
 fn parse_copy_mailboxes(addresses: Vec<String>, field: &str) -> Result<Vec<Mailbox>, String> {
@@ -32,6 +35,33 @@ fn parse_copy_mailboxes(addresses: Vec<String>, field: &str) -> Result<Vec<Mailb
         .collect()
 }
 
+fn format_message_id(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    let value = value
+        .strip_prefix('<')
+        .and_then(|value| value.strip_suffix('>'))
+        .unwrap_or(value);
+    if !value.contains('@')
+        || value.chars().any(|character| {
+            character.is_whitespace() || character.is_control() || matches!(character, '<' | '>')
+        })
+    {
+        return Err("The reply contains an invalid email thread identifier.".into());
+    }
+    Ok(format!("<{value}>"))
+}
+
+fn format_references(references: Vec<String>) -> Result<Option<String>, String> {
+    if references.len() > 50 {
+        return Err("The reply contains too many email thread references.".into());
+    }
+    let references = references
+        .iter()
+        .map(|reference| format_message_id(reference))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((!references.is_empty()).then(|| references.join(" ")))
+}
+
 #[tauri::command]
 pub(super) fn send_email(
     app: AppHandle,
@@ -40,6 +70,8 @@ pub(super) fn send_email(
     to_name: String,
     cc_emails: Vec<String>,
     bcc_emails: Vec<String>,
+    in_reply_to: Option<String>,
+    references: Vec<String>,
     subject: String,
     body: String,
     attachments: Vec<MailAttachment>,
@@ -47,6 +79,8 @@ pub(super) fn send_email(
     if attachments.len() > MAX_ATTACHMENTS {
         return Err("A message cannot include more than 10 attachments.".into());
     }
+    let in_reply_to = in_reply_to.as_deref().map(format_message_id).transpose()?;
+    let references = format_references(references)?;
     let settings = stored_settings(&app)?;
     let transport = build_transport(&settings)?;
     let history_from_email = settings.from_email.clone();
@@ -117,6 +151,12 @@ pub(super) fn send_email(
     for mailbox in bcc {
         email_builder = email_builder.bcc(mailbox);
     }
+    if let Some(in_reply_to) = in_reply_to {
+        email_builder = email_builder.header(InReplyTo::from(in_reply_to));
+    }
+    if let Some(references) = references {
+        email_builder = email_builder.header(References::from(references));
+    }
     let email = email_builder
         .subject(subject)
         .message_id(Some(message_id.clone()))
@@ -130,14 +170,18 @@ pub(super) fn send_email(
             super::mail_limits::provider_label(super::mail_limits::provider_family(&settings))
         )
     })?;
-    let history_save_error = crate::database::merge_sent_records(&app, &[serde_json::json!({
-        "messageId": message_id,
-        "fromEmail": history_from_email,
-        "recipientEmail": history_recipient_email,
-        "recipientName": history_recipient_name,
-        "subject": history_subject,
-        "sentAt": sent_at.saturating_mul(1_000),
-    })]).err();
+    let history_save_error = crate::database::merge_sent_records(
+        &app,
+        &[serde_json::json!({
+            "messageId": message_id,
+            "fromEmail": history_from_email,
+            "recipientEmail": history_recipient_email,
+            "recipientName": history_recipient_name,
+            "subject": history_subject,
+            "sentAt": sent_at.saturating_mul(1_000),
+        })],
+    )
+    .err();
     Ok(MailSendReceipt {
         message_id,
         sent_at,
@@ -147,8 +191,14 @@ pub(super) fn send_email(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_copy_mailboxes;
-    use lettre::{Message, message::Mailbox};
+    use super::{format_message_id, format_references, parse_copy_mailboxes};
+    use lettre::{
+        message::{
+            header::{InReplyTo, References},
+            Mailbox,
+        },
+        Message,
+    };
 
     #[test]
     fn validates_copy_recipient_addresses() {
@@ -174,5 +224,36 @@ mod tests {
             .unwrap();
         let formatted = String::from_utf8(email.formatted()).unwrap();
         assert!(!formatted.lines().any(|line| line.starts_with("Bcc:")));
+    }
+
+    #[test]
+    fn reply_headers_preserve_thread_identifiers_and_reject_header_injection() {
+        assert_eq!(
+            format_message_id("<original@example.com>").unwrap(),
+            "<original@example.com>"
+        );
+        assert!(format_message_id("<bad@example.com>\r\nBcc: hidden@example.com").is_err());
+        assert_eq!(
+            format_references(vec![
+                "<original@example.com>".into(),
+                "<reply@example.com>".into(),
+            ])
+            .unwrap()
+            .as_deref(),
+            Some("<original@example.com> <reply@example.com>")
+        );
+
+        let email = Message::builder()
+            .from("sender@example.com".parse::<Mailbox>().unwrap())
+            .to("to@example.com".parse::<Mailbox>().unwrap())
+            .header(InReplyTo::from("<original@example.com>".to_string()))
+            .header(References::from(
+                "<original@example.com> <reply@example.com>".to_string(),
+            ))
+            .body("reply".to_string())
+            .unwrap();
+        let formatted = String::from_utf8(email.formatted()).unwrap();
+        assert!(formatted.contains("In-Reply-To: <original@example.com>"));
+        assert!(formatted.contains("References: <original@example.com> <reply@example.com>"));
     }
 }

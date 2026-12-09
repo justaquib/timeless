@@ -48,7 +48,7 @@ export function Sidebar({
   return (
     <aside className="fixed inset-y-0 left-0 z-20 flex w-[220px] flex-col overflow-y-auto border-r border-t border-slate-200 bg-white px-3.5 py-4">
       <div className="flex items-center gap-3 px-2">
-        <img alt="" className="size-9 object-contain" src={appIcon} />
+        <img alt="" className="size-9 object-contain border! border-slate-200! rounded-xl" src={appIcon} />
         <div className="min-w-0">
           <p className="text-sm font-bold tracking-tight text-slate-900">Timeless</p>
           <p className="whitespace-nowrap text-[9px] font-medium tracking-wide text-slate-400">PERSONAL WORKSPACE</p>

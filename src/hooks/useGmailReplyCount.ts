@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { googleClientId, googleClientSecret } from "../config";
 import type { SentMailRecord } from "../domain/mailer";
 import { getGmailReplyCount } from "../services/mailerApi";
+import { gmailReplyQueryOptions } from "./gmailReplyQueryOptions";
 
 function localDayStart() {
   const date = new Date();
@@ -52,6 +53,6 @@ export function useGmailReplyCount(
         : Promise.resolve(0),
     enabled: Boolean(gmailAccountEmail) && enabled && isTauri(),
     retry: false,
-    staleTime: 120_000,
+    ...gmailReplyQueryOptions,
   });
 }

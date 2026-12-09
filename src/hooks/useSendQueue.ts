@@ -13,11 +13,14 @@ interface SendQueueInput extends EmailCopyRecipients {
   body: string;
   attachments: MailAttachment[];
   fromEmail: string;
+  inReplyTo?: string;
+  references?: string[];
 }
 
 export interface SendQueueResult {
   sent: number;
   failed: number;
+  errors: string[];
   historySaveErrors: string[];
   stopped: boolean;
 }
@@ -45,6 +48,8 @@ export function useSendQueue() {
     body,
     attachments,
     fromEmail,
+    inReplyTo,
+    references,
   }: SendQueueInput): Promise<SendQueueResult> => {
     if (!isTauri()) throw new Error("Email sending is available in the Tauri desktop app.");
     if (sendingRef.current) throw new Error("A send sequence is already running.");
@@ -59,6 +64,7 @@ export function useSendQueue() {
     setQueue(batch.map((recipient) => ({ recipient, status: "queued" })));
     let sent = 0;
     let failed = 0;
+    const errors: string[] = [];
     const historySaveErrors: string[] = [];
     let stopped = false;
 
@@ -92,6 +98,8 @@ export function useSendQueue() {
                 )
               : renderTokens(body, recipient),
             attachments,
+            inReplyTo,
+            references,
           });
           sent += 1;
           setQueue((items) =>
@@ -114,10 +122,12 @@ export function useSendQueue() {
           }
         } catch (error) {
           failed += 1;
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          errors.push(errorMessage);
           setQueue((items) =>
             items.map((item, itemIndex) =>
               itemIndex === index
-                ? { ...item, status: "failed", error: String(error) }
+                ? { ...item, status: "failed", error: errorMessage }
                 : item,
             ),
           );
@@ -129,7 +139,7 @@ export function useSendQueue() {
       }
 
       stopped ||= stopRequested.current;
-      return { sent, failed, historySaveErrors, stopped };
+      return { sent, failed, errors, historySaveErrors, stopped };
     } finally {
       sendingRef.current = false;
       setSending(false);

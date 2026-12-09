@@ -1,26 +1,31 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct GmailPayload {
+    pub(super) part_id: Option<String>,
+    pub(super) filename: Option<String>,
     pub(super) mime_type: Option<String>,
     #[serde(default)]
     pub(super) headers: Vec<GmailHeader>,
-    body: Option<GmailBody>,
+    pub(super) body: Option<GmailBody>,
     #[serde(default)]
-    parts: Vec<GmailPayload>,
+    pub(super) parts: Vec<GmailPayload>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub(super) struct GmailHeader {
     pub(super) name: String,
     pub(super) value: String,
 }
 
-#[derive(Deserialize)]
-struct GmailBody {
-    data: Option<String>,
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct GmailBody {
+    pub(super) attachment_id: Option<String>,
+    pub(super) size: Option<u64>,
+    pub(super) data: Option<String>,
 }
 
 pub(super) fn header_value<'a>(headers: &'a [GmailHeader], name: &str) -> Option<&'a str> {
@@ -46,7 +51,18 @@ pub(super) fn message_body(payload: &GmailPayload) -> Result<String, String> {
     Ok(String::new())
 }
 
+pub(super) fn message_html_body(payload: &GmailPayload) -> Result<Option<String>, String> {
+    find_body(payload, "text/html").map(decode_body).transpose()
+}
+
 fn find_body<'a>(payload: &'a GmailPayload, mime_type: &str) -> Option<&'a str> {
+    if payload
+        .filename
+        .as_deref()
+        .is_some_and(|name| !name.is_empty())
+    {
+        return None;
+    }
     if payload
         .mime_type
         .as_deref()
@@ -60,6 +76,14 @@ fn find_body<'a>(payload: &'a GmailPayload, mime_type: &str) -> Option<&'a str> 
         .parts
         .iter()
         .find_map(|part| find_body(part, mime_type))
+}
+
+fn decode_body(data: &str) -> Result<String, String> {
+    let decoded = URL_SAFE
+        .decode(data)
+        .map_err(|error| format!("Could not decode Gmail reply body: {error}"))?;
+    String::from_utf8(decoded)
+        .map_err(|error| format!("Gmail returned invalid UTF-8 message content: {error}"))
 }
 
 fn html_to_text(html: &str) -> String {

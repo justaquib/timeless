@@ -96,14 +96,46 @@ export interface GmailAuthAccount {
   picture?: string | null;
 }
 
-export interface GmailReply {
+export interface GmailThreadMessage {
   id: string;
+  messageId: string | null;
   fromName: string;
   fromEmail: string;
   subject: string;
   body: string;
-  receivedAt: number;
+  htmlBody: string | null;
+  headers: { name: string; value: string }[];
+  attachments: GmailReplyAttachment[];
+  sentAt: number;
+  isFromUser: boolean;
 }
+
+export interface GmailReplyAttachment {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+export interface GmailReplyThread {
+  id: string;
+  subject: string;
+  messages: GmailThreadMessage[];
+  receivedAt: number;
+  replyToName: string;
+  replyToEmail: string;
+  replyToMessageId: string | null;
+  references: string[];
+}
+
+export interface GmailReplyFetchResult {
+  threads: GmailReplyThread[];
+  followUpStatuses: Record<string, GmailReplyFollowUpStatus>;
+  cacheWarning: string | null;
+  refreshNeeded: boolean;
+}
+
+export type GmailReplyFollowUpStatus = "pending" | "ignored";
 
 export interface GmailOAuthCallback {
   code?: string;

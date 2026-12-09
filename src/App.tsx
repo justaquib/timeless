@@ -26,7 +26,7 @@ import { WebScraperContainer } from "./components/WebScraperContainer";
 import { TasksContainer } from "./components/TasksContainer";
 import { VaultContainer } from "./components/VaultContainer";
 import { useGmailAuth } from "./hooks/useGmailAuth";
-import { useReplyFollowUp } from "./hooks/useReplyFollowUp";
+import { useGmailReplies } from "./hooks/useGmailReplies";
 import { sentMailHistoryQueryKey, useSentMailHistory } from "./hooks/useSentMailHistory";
 import { useSendQueue } from "./hooks/useSendQueue";
 import { useMailSendQuota, useSmtpSettings } from "./hooks/useSmtpSettings";
@@ -54,6 +54,7 @@ function WorkspaceApp({
   });
   const [sentPeriod, setSentPeriod] = useState<SentPeriod>("today");
   const [activeSection, setActiveSection] = useState<Section>("dashboard");
+  const [followUpVisited, setFollowUpVisited] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState(
@@ -71,6 +72,11 @@ function WorkspaceApp({
   const updateTemplate = useMailerStore((state) => state.updateTemplate);
   const { data: smtpSettings } = useSmtpSettings();
   const { sentMail, canRecover, recovering, recover } = useSentMailHistory(gmailAccount, smtpSettings);
+  const repliesQuery = useGmailReplies(
+    gmailAccount,
+    sentMail,
+    Boolean(gmailAccount) && (activeSection === "follow-up" || followUpVisited),
+  );
   const dailyLimits = usePreferencesStore((state) => state.dailyLimits);
   const activeDailyLimit = dailyLimits[smtpSettings?.providerFamily ?? "custom"];
   const { data: mailQuota, error: mailQuotaError, resetInSeconds } = useMailSendQuota(
@@ -81,19 +87,14 @@ function WorkspaceApp({
   const queryClient = useQueryClient();
   const { audience, recipients, selectedIds, pickerOpen, openPicker, closePicker,
     toggleRecipient, removeRecipient, clearSelection } = useRecipientSelection();
-  const followUp = useReplyFollowUp({
-    clearSelection,
-    setDraftSubject,
-    setDraftBody,
-    setDraftCc,
-    setDraftBcc,
-    setSelectedTemplateId,
-    setActiveSection,
-  });
-  const activeRecipients = followUp.recipient ? [followUp.recipient] : recipients;
+  const activeRecipients = recipients;
   const selectedTemplate = templates.find((template) => template.id === selectedTemplateId);
   const deliveryRecipientCount = (copies: EmailCopyRecipients) =>
     activeRecipients.length * (1 + copies.ccEmails.length + copies.bccEmails.length);
+
+  useEffect(() => {
+    if (activeSection === "follow-up") setFollowUpVisited(true);
+  }, [activeSection]);
 
   useEffect(() => {
     if (!templates.length) {
@@ -270,9 +271,8 @@ function WorkspaceApp({
             <RepliesContainer
               gmailAccount={gmailAccount}
               onConnect={onConnectGmail}
-              onFollowUp={followUp.begin}
               onReconnect={onSignOut}
-              sentMail={sentMail}
+              repliesQuery={repliesQuery}
             />
           )}
           {activeSection === "compose" && (
@@ -281,9 +281,9 @@ function WorkspaceApp({
               bcc={draftBcc}
               body={draftBody}
               cc={draftCc}
-              onOpenRecipientPicker={() => { followUp.clear(); openPicker(); }}
-              onRemoveRecipient={(id) => followUp.recipient ? followUp.clear() : removeRecipient(id)}
-              onGoToAudience={() => { followUp.clear(); setActiveSection("audience"); }}
+              onOpenRecipientPicker={openPicker}
+              onRemoveRecipient={removeRecipient}
+              onGoToAudience={() => setActiveSection("audience")}
               onGoToTemplates={() => setActiveSection("templates")}
               onRequestSend={requestSend}
               onSaveDraft={saveFromCompose}

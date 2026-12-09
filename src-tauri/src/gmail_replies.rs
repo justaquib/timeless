@@ -1,29 +1,25 @@
 use std::collections::HashSet;
 
 use reqwest::blocking::Client;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tauri::AppHandle;
 
 #[path = "gmail_reply_body.rs"]
 mod reply_body;
+#[path = "gmail_reply_search.rs"]
+mod reply_search;
+#[path = "gmail_reply_status.rs"]
+pub(crate) mod reply_status;
+#[path = "gmail_reply_threads.rs"]
+mod reply_threads;
 
 use crate::database::{SentMailRecord, merge_sent_records};
 use crate::gmail_auth::{oauth_client, refresh_access_token, response_json};
+pub(crate) use reply_search::find_reply_messages;
 
 const GMAIL_API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 const MAX_TRACKED_SENT_MESSAGES: usize = 5_000;
 const MAX_SENT_MESSAGES_TO_SCAN: usize = 5_000;
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct GmailReply {
-    id: String,
-    from_name: String,
-    from_email: String,
-    subject: String,
-    body: String,
-    received_at: u64,
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,15 +38,14 @@ struct GmailMessageRef {
 struct GmailMessageMetadata {
     id: String,
     internal_date: String,
+    #[serde(default)]
+    thread_id: String,
+    #[serde(default)]
+    label_ids: Vec<String>,
     payload: Option<GmailPayload>,
 }
 
-struct TodayReplyRef {
-    id: String,
-    received_at: u64,
-}
-
-use reply_body::{GmailPayload, header_value, message_body};
+use reply_body::{GmailPayload, header_value};
 
 #[tauri::command]
 pub(crate) async fn get_gmail_reply_count(
@@ -72,14 +67,63 @@ pub(crate) async fn get_gmail_replies(
     app: AppHandle,
     client_id: String,
     client_secret: String,
+    account_email: String,
     sent_message_ids: Vec<String>,
-    day_start: u64,
-) -> Result<Vec<GmailReply>, String> {
+    cache_scope: u64,
+    earliest_sent_at: u64,
+    force_refresh: bool,
+) -> Result<reply_threads::GmailReplyFetchResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        get_gmail_replies_sync(&app, client_id, client_secret, sent_message_ids, day_start)
+        reply_threads::get_gmail_reply_threads_sync(
+            &app,
+            client_id,
+            client_secret,
+            account_email,
+            sent_message_ids,
+            cache_scope,
+            earliest_sent_at,
+            force_refresh,
+        )
     })
     .await
     .map_err(|error| format!("Gmail reply lookup task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn get_gmail_reply_attachment(
+    app: AppHandle,
+    client_id: String,
+    client_secret: String,
+    account_email: String,
+    thread_id: String,
+    message_id: String,
+    attachment_id: String,
+) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        reply_threads::get_gmail_reply_attachment_sync(
+            &app,
+            &client_id,
+            &client_secret,
+            &account_email,
+            &thread_id,
+            &message_id,
+            &attachment_id,
+        )
+    })
+    .await
+    .map_err(|error| format!("Gmail attachment lookup task failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn clear_saved_gmail_mail(
+    app: AppHandle,
+    account_email: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::gmail_reply_archive::clear_archive(&app, &account_email)
+    })
+    .await
+    .map_err(|error| format!("Gmail archive cleanup task failed: {error}"))?
 }
 
 #[tauri::command]
@@ -111,47 +155,6 @@ pub(crate) async fn recover_gmail_sent_mail(
     .map_err(|error| format!("Gmail sent-mail recovery task failed: {error}"))?
 }
 
-fn get_gmail_replies_sync(
-    app: &AppHandle,
-    client_id: String,
-    client_secret: String,
-    sent_message_ids: Vec<String>,
-    day_start: u64,
-) -> Result<Vec<GmailReply>, String> {
-    let tracked_ids = tracked_message_ids(sent_message_ids)?;
-    if tracked_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let access_token = refresh_access_token(app, &client_id, &client_secret)?;
-    let client = oauth_client()?;
-    let matches = find_today_reply_messages(&client, &access_token, &tracked_ids, day_start)?;
-    let mut replies = Vec::with_capacity(matches.len());
-    for matched in matches {
-        let full_message = get_gmail_message(&client, &access_token, &matched.id, "full")?;
-        let Some(payload) = full_message.payload else {
-            continue;
-        };
-        let Some((from_name, from_email)) =
-            header_value(&payload.headers, "From").and_then(parse_mailbox_header)
-        else {
-            continue;
-        };
-        replies.push(GmailReply {
-            id: full_message.id,
-            from_name,
-            from_email,
-            subject: header_value(&payload.headers, "Subject")
-                .unwrap_or_default()
-                .to_string(),
-            body: message_body(&payload)?,
-            received_at: matched.received_at,
-        });
-    }
-    replies.sort_by(|left, right| right.received_at.cmp(&left.received_at));
-    Ok(replies)
-}
-
 fn get_gmail_reply_count_sync(
     app: &AppHandle,
     client_id: String,
@@ -165,8 +168,19 @@ fn get_gmail_reply_count_sync(
     }
 
     let access_token = refresh_access_token(app, &client_id, &client_secret)?;
-    find_today_reply_messages(&oauth_client()?, &access_token, &tracked_ids, day_start)
-        .map(|messages| messages.len())
+    find_reply_messages(
+        &oauth_client()?,
+        &access_token,
+        &tracked_ids,
+        day_start,
+        true,
+    )
+    .map(|messages| {
+        messages
+            .iter()
+            .filter(|message| message.received_at >= day_start.saturating_mul(1_000))
+            .count()
+    })
 }
 
 fn tracked_message_ids(sent_message_ids: Vec<String>) -> Result<HashSet<String>, String> {
@@ -255,73 +269,6 @@ fn find_timeless_sent_messages(
     }
 
     Ok(records)
-}
-
-fn find_today_reply_messages(
-    client: &Client,
-    access_token: &str,
-    tracked_ids: &HashSet<String>,
-    day_start: u64,
-) -> Result<Vec<TodayReplyRef>, String> {
-    let query = format!("in:inbox after:{}", day_start.saturating_sub(86_400));
-    let earliest_today = day_start.saturating_mul(1_000);
-    let mut page_token: Option<String> = None;
-    let mut seen = HashSet::new();
-    let mut replies = Vec::new();
-
-    loop {
-        let mut request = client
-            .get(format!("{GMAIL_API}/messages"))
-            .bearer_auth(access_token)
-            .query(&[("q", query.as_str()), ("maxResults", "100")]);
-        if let Some(token) = page_token.as_deref() {
-            request = request.query(&[("pageToken", token)]);
-        }
-        let response = request
-            .send()
-            .map_err(|error| format!("Could not list Gmail inbox messages: {error}"))?;
-        let page: GmailMessagePage = response_json(response)?;
-        for message in page.messages.unwrap_or_default() {
-            let metadata = get_gmail_message(client, access_token, &message.id, "metadata")?;
-            let received_at = metadata
-                .internal_date
-                .parse::<u64>()
-                .map_err(|error| format!("Gmail returned an invalid message date: {error}"))?;
-            if received_at < earliest_today {
-                continue;
-            }
-            if let Some(payload) = metadata.payload {
-                let headers = &payload.headers;
-                let is_reply = headers
-                    .iter()
-                    .filter(|header| {
-                        matches!(
-                            header.name.to_ascii_lowercase().as_str(),
-                            "in-reply-to" | "references"
-                        )
-                    })
-                    .any(|header| {
-                        referenced_ids(&header.value)
-                            .iter()
-                            .any(|message_id| tracked_ids.contains(message_id))
-                    });
-                if is_reply {
-                    if seen.insert(message.id.clone()) {
-                        replies.push(TodayReplyRef {
-                            id: message.id,
-                            received_at,
-                        });
-                    }
-                }
-            }
-        }
-        match page.next_page_token {
-            Some(token) => page_token = Some(token),
-            None => break,
-        }
-    }
-
-    Ok(replies)
 }
 
 fn get_gmail_message(
