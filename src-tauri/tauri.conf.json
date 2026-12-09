@@ -13,6 +13,8 @@
     "windows": [
       {
         "title": "Timeless",
+        "titleBarStyle": "Transparent",
+        "hiddenTitle": true,
         "width": 1440,
         "height": 960,
         "minWidth": 1024,

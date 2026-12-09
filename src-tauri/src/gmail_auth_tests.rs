@@ -1,6 +1,9 @@
 use crate::gmail_auth_callback::{decode_query_component, parse_callback_request};
 
-use super::{is_client_id_error, is_gmail_api_disabled_error, is_missing_client_secret_error};
+use super::{
+    is_client_id_error, is_expired_or_revoked_refresh_token, is_gmail_api_disabled_error,
+    is_missing_client_secret_error,
+};
 
 #[test]
 fn client_id_errors_are_distinguished_from_user_or_scope_errors() {
@@ -14,6 +17,12 @@ fn client_id_errors_are_distinguished_from_user_or_scope_errors() {
 fn missing_client_secret_errors_are_detected() {
     assert!(is_missing_client_secret_error("client_secret is missing"));
     assert!(!is_missing_client_secret_error("invalid_grant"));
+}
+
+#[test]
+fn revoked_refresh_tokens_are_marked_for_reauthentication() {
+    assert!(is_expired_or_revoked_refresh_token("invalid_grant"));
+    assert!(!is_expired_or_revoked_refresh_token("invalid_client"));
 }
 
 #[test]

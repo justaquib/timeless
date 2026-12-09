@@ -1,8 +1,9 @@
 import { Clock3, FileText, LoaderCircle, Mail, Paperclip, Plus, Send, ShieldCheck, Users, X } from "lucide-react";
-import { renderTokens } from "../domain/mailer";
+import { appendSignature, renderTokens } from "../domain/mailer";
 import type { MailSendQuota, MailAttachment, MailTemplate, PublicSmtpSettings, QueueItem, Recipient } from "../domain/mailer";
 import { mailProviderOptions } from "../domain/preferences";
 import { DeliveryIcon } from "./DeliveryIcon";
+import { EmailSignatureToggle } from "./EmailSignatureToggle";
 
 function formatCountdown(seconds: number) {
   const hours = Math.floor(seconds / 3_600);
@@ -21,6 +22,7 @@ export function ComposeView({
   setSubject,
   body,
   setBody,
+  signature,
   cc,
   setCc,
   bcc,
@@ -47,6 +49,12 @@ export function ComposeView({
   setSubject: (value: string) => void;
   body: string;
   setBody: (value: string) => void;
+  signature: {
+    text: string;
+    included: boolean;
+    automatic: boolean;
+    onToggle: () => void;
+  };
   cc: string;
   setCc: (value: string) => void;
   bcc: string;
@@ -69,7 +77,10 @@ export function ComposeView({
   const previewRecipient = recipients[0];
   const sentCount = queue.filter((item) => item.status === "sent").length;
   const failedCount = queue.filter((item) => item.status === "failed").length;
-  const previewBody = renderTokens(body, previewRecipient);
+  const renderedBody = renderTokens(body, previewRecipient);
+  const previewBody = signature.included
+    ? appendSignature(renderedBody, renderTokens(signature.text, previewRecipient))
+    : renderedBody;
   const previewSubject = renderTokens(subject, previewRecipient);
   const providerLabel =
     mailProviderOptions.find((option) => option.id === mailQuota?.providerFamily)?.label ?? "Mail";
@@ -93,7 +104,7 @@ export function ComposeView({
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-white text-indigo-600 shadow-sm">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-white text-black shadow-sm">
                 <Users size={15} />
               </div>
               <span className="text-sm font-medium text-slate-700">To recipients</span>
@@ -103,7 +114,7 @@ export function ComposeView({
           <div className="mt-3 flex min-h-16 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
             <button
               aria-haspopup="dialog"
-              className="rounded-md px-1.5 py-1 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-indigo-700 disabled:opacity-50"
+              className="rounded-md px-1.5 py-1 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-gray-900 disabled:opacity-50"
               disabled={sending}
               onClick={onOpenRecipientPicker}
               type="button"
@@ -112,14 +123,14 @@ export function ComposeView({
             </button>
             {recipients.map((recipient) => (
               <span
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 py-1 pl-3 pr-1 text-xs font-medium text-indigo-700"
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-gray-200 bg-gray-100 py-1 pl-3 pr-1 text-xs font-medium text-gray-900"
                 key={recipient.id}
                 title={recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}
               >
                 <span className="max-w-48 truncate">{recipient.email}</span>
                 <button
                   aria-label={`Remove ${recipient.email} from recipients`}
-                  className="rounded-full p-1 text-indigo-400 hover:bg-white hover:text-rose-600 disabled:opacity-50"
+                  className="rounded-full p-1 text-gray-500 hover:bg-white hover:text-rose-600 disabled:opacity-50"
                   disabled={sending}
                   onClick={() => onRemoveRecipient(recipient.id)}
                   type="button"
@@ -129,7 +140,7 @@ export function ComposeView({
               </span>
             ))}
             <button
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100 disabled:opacity-50"
               disabled={sending}
               onClick={onOpenRecipientPicker}
               type="button"
@@ -149,14 +160,14 @@ export function ComposeView({
               <p className="text-sm font-semibold text-slate-900">Email content</p>
               <p className="mt-1 text-xs text-slate-500">Personalize each message with contact fields.</p>
             </div>
-            <button className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700" onClick={onGoToTemplates} type="button">
+            <button className="inline-flex items-center gap-1.5 text-xs font-semibold text-black hover:text-gray-900" onClick={onGoToTemplates} type="button">
               <FileText size={14} /> Manage templates
             </button>
           </div>
           <label className="mt-5 block text-xs font-semibold text-slate-600">
             Start with a template
             <select
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
               onChange={(event) => setSelectedTemplateId(event.target.value)}
               value={selectedTemplateId}
             >
@@ -167,7 +178,7 @@ export function ComposeView({
           <label className="mt-4 block text-xs font-semibold text-slate-600">
             Subject
             <input
-              className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+              className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
               onChange={(event) => setSubject(event.target.value)}
               placeholder="A thoughtful subject line"
               value={subject}
@@ -177,7 +188,7 @@ export function ComposeView({
             <label className="block text-xs font-semibold text-slate-600">
               Cc
               <input
-                className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+                className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
                 inputMode="email"
                 onChange={(event) => setCc(event.target.value)}
                 placeholder="name@example.com, ..."
@@ -187,7 +198,7 @@ export function ComposeView({
             <label className="block text-xs font-semibold text-slate-600">
               Bcc
               <input
-                className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+                className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
                 inputMode="email"
                 onChange={(event) => setBcc(event.target.value)}
                 placeholder="name@example.com, ..."
@@ -198,20 +209,30 @@ export function ComposeView({
           <p className="mt-2 text-[11px] leading-5 text-slate-400">
             Included on every email. Cc recipients can see each To address; Bcc recipients stay hidden from others. Separate addresses with commas or semicolons.
           </p>
-          <label className="mt-4 block text-xs font-semibold text-slate-600">
-            Message
-            <textarea
-              className="mt-2 min-h-52 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
-              onChange={(event) => setBody(event.target.value)}
-              placeholder="Write your email here..."
-              value={body}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-semibold text-slate-600" htmlFor="compose-message">
+              Message
+            </label>
+            <EmailSignatureToggle
+              automatic={signature.automatic}
+              disabled={sending}
+              included={signature.included}
+              onToggle={signature.onToggle}
+              text={signature.text}
             />
-          </label>
+          </div>
+          <textarea
+            id="compose-message"
+            className="mt-2 min-h-52 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
+            onChange={(event) => setBody(event.target.value)}
+            placeholder="Write your email here..."
+            value={body}
+          />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] text-slate-400">
-              Personalize with <code className="rounded bg-slate-100 px-1 py-0.5 text-indigo-600">{"{{name}}"}</code> and <code className="rounded bg-slate-100 px-1 py-0.5 text-indigo-600">{"{{email}}"}</code>
+              Personalize with <code className="rounded bg-slate-100 px-1 py-0.5 text-black">{"{{name}}"}</code> and <code className="rounded bg-slate-100 px-1 py-0.5 text-black">{"{{email}}"}</code>
             </p>
-            <button className="rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-50" onClick={onSaveDraft} type="button">
+            <button className="rounded-lg px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100" onClick={onSaveDraft} type="button">
               Save as template
             </button>
           </div>
@@ -265,7 +286,7 @@ export function ComposeView({
                 <ul className="space-y-1.5">
                   {attachments.map((attachment) => (
                     <li className="flex items-center gap-2 text-xs text-slate-600" key={attachment.id}>
-                      <Paperclip className="shrink-0 text-indigo-500" size={13} />
+                      <Paperclip className="shrink-0 text-gray-1000" size={13} />
                       <span className="truncate">{attachment.name}</span>
                     </li>
                   ))}
@@ -287,7 +308,7 @@ export function ComposeView({
               <p className="text-sm font-semibold text-slate-900">Delivery queue</p>
               <p className="mt-1 text-xs text-slate-500">Sent one at a time to each client</p>
             </div>
-            {sending ? <LoaderCircle className="animate-spin text-indigo-600" size={18} /> : <Clock3 size={17} className="text-slate-400" />}
+            {sending ? <LoaderCircle className="animate-spin text-black" size={18} /> : <Clock3 size={17} className="text-slate-400" />}
           </div>
           {queue.length > 0 && (
             <>
@@ -297,7 +318,7 @@ export function ComposeView({
                   <span>{sentCount + failedCount} / {queue.length}</span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-indigo-500 transition-all" style={{ width: `${((sentCount + failedCount) / queue.length) * 100}%` }} />
+                  <div className="h-full rounded-full bg-gray-1000 transition-all" style={{ width: `${((sentCount + failedCount) / queue.length) * 100}%` }} />
                 </div>
               </div>
               <div className="mt-3 max-h-36 divide-y divide-slate-100 overflow-y-auto">
@@ -305,7 +326,7 @@ export function ComposeView({
                   <div className="flex items-center gap-2.5 py-2" key={item.recipient.id}>
                     <DeliveryIcon status={item.status} />
                     <span className="min-w-0 flex-1 truncate text-xs text-slate-600">{item.recipient.name || item.recipient.email}</span>
-                    <span className={`text-[10px] font-medium ${item.status === "sent" ? "text-emerald-600" : item.status === "failed" ? "text-rose-600" : item.status === "sending" ? "text-indigo-600" : "text-slate-400"}`}>
+                    <span className={`text-[10px] font-medium ${item.status === "sent" ? "text-emerald-600" : item.status === "failed" ? "text-rose-600" : item.status === "sending" ? "text-black" : "text-slate-400"}`}>
                       {item.status === "sending" ? "Sending" : item.status === "sent" ? "Sent" : item.status === "failed" ? "Failed" : "Queued"}
                     </span>
                   </div>
@@ -316,7 +337,7 @@ export function ComposeView({
           )}
           {!sending ? (
             <button
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-gray-300 transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
               disabled={!recipients.length || !subject.trim() || !body.trim() || !templates.length}
               onClick={onRequestSend}
               type="button"

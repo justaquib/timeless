@@ -144,18 +144,18 @@ export function TemplatesView({
             <p className="text-sm font-semibold text-slate-900">Your templates</p>
             <p className="mt-1 text-xs text-slate-500">{templates.length} reusable messages</p>
           </div>
-          <button aria-label="Create template" className="rounded-lg bg-indigo-50 p-2 text-indigo-600 hover:bg-indigo-100" onClick={startNew} type="button"><Plus size={17} /></button>
+          <button aria-label="Create template" className="rounded-lg bg-gray-100 p-2 text-black hover:bg-gray-200" onClick={startNew} type="button"><Plus size={17} /></button>
         </div>
         <div className="mt-4 space-y-2">
           {templates.map((template) => (
             <button
-              className={`w-full rounded-xl border p-3.5 text-left transition ${selectedTemplateId === template.id ? "border-indigo-200 bg-indigo-50/70" : "border-transparent bg-slate-50 hover:border-slate-200 hover:bg-white"}`}
+              className={`w-full rounded-xl border p-3.5 text-left transition ${selectedTemplateId === template.id ? "border-gray-300 bg-gray-100/70" : "border-transparent bg-slate-50 hover:border-slate-200 hover:bg-white"}`}
               key={template.id}
               onClick={() => setSelectedTemplateId(template.id)}
               type="button"
             >
               <div className="flex items-center gap-2">
-                <FileText size={15} className={selectedTemplateId === template.id ? "text-indigo-600" : "text-slate-400"} />
+                <FileText size={15} className={selectedTemplateId === template.id ? "text-black" : "text-slate-400"} />
                 <span className="truncate text-xs font-semibold text-slate-800">{template.name}</span>
               </div>
               <p className="mt-2 truncate text-[11px] text-slate-500">{template.subject}</p>
@@ -184,17 +184,17 @@ export function TemplatesView({
         <form className="mt-5 space-y-4" onSubmit={onSubmit}>
           <label className="block text-xs font-semibold text-slate-600">
             Template name
-            <input className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" placeholder="e.g. Welcome note" {...register("name")} />
+            <input className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" placeholder="e.g. Welcome note" {...register("name")} />
             <FieldError>{errors.name?.message}</FieldError>
           </label>
           <label className="block text-xs font-semibold text-slate-600">
             Email subject
-            <input className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" placeholder="A quick hello, {{name}}" {...register("subject")} />
+            <input className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" placeholder="A quick hello, {{name}}" {...register("subject")} />
             <FieldError>{errors.subject?.message}</FieldError>
           </label>
           <label className="block text-xs font-semibold text-slate-600">
             Message
-            <textarea className="mt-2 min-h-64 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" placeholder={"Hi {{name}},\n\nWrite your message here..."} {...register("body")} />
+            <textarea className="mt-2 min-h-64 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" placeholder={"Hi {{name}},\n\nWrite your message here..."} {...register("body")} />
             <FieldError>{errors.body?.message}</FieldError>
           </label>
           <TemplateAttachments
@@ -206,7 +206,7 @@ export function TemplatesView({
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
             <p className="text-[11px] text-slate-400">{watch("body")?.length ?? 0} characters</p>
-            <button className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" type="submit">
+            <button className="inline-flex items-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-900" type="submit">
               <Check size={16} /> {activeTemplate ? "Save changes" : "Create template"}
             </button>
           </div>

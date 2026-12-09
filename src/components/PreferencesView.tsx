@@ -1,6 +1,7 @@
-import { Moon, Music2, Sun } from "lucide-react";
+import { Moon, Music2, PenLine, Sun } from "lucide-react";
 import {
   MAX_DAILY_RECIPIENT_LIMIT,
+  MAX_EMAIL_SIGNATURE_LENGTH,
   MIN_DAILY_RECIPIENT_LIMIT,
   mailProviderOptions,
 } from "../domain/preferences";
@@ -10,16 +11,24 @@ export function PreferencesView({
   appearance,
   dailyLimits,
   splashMusicEnabled,
+  emailSignature,
+  autoIncludeSignature,
   onAppearanceChange,
   onDailyLimitChange,
   onSplashMusicChange,
+  onEmailSignatureChange,
+  onAutoIncludeSignatureChange,
 }: {
   appearance: Appearance;
   dailyLimits: DailyLimits;
   splashMusicEnabled: boolean;
+  emailSignature: string;
+  autoIncludeSignature: boolean;
   onAppearanceChange: (appearance: Appearance) => void;
   onDailyLimitChange: (provider: MailProviderFamily, limit: number) => void;
   onSplashMusicChange: (enabled: boolean) => void;
+  onEmailSignatureChange: (signature: string) => void;
+  onAutoIncludeSignatureChange: (enabled: boolean) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -35,7 +44,7 @@ export function PreferencesView({
               aria-pressed={appearance === value}
               className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${
                 appearance === value
-                  ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                  ? "border-gray-400 bg-gray-100 text-gray-900"
                   : "border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
               key={value}
@@ -69,7 +78,7 @@ export function PreferencesView({
               </span>
               <input
                 aria-label={`${label} daily recipient limit`}
-                className="w-24 shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-xs font-semibold text-slate-800 outline-none focus:border-indigo-400"
+                className="w-24 shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-xs font-semibold text-slate-800 outline-none focus:border-gray-500"
                 defaultValue={dailyLimits[id]}
                 max={MAX_DAILY_RECIPIENT_LIMIT}
                 min={MIN_DAILY_RECIPIENT_LIMIT}
@@ -96,9 +105,40 @@ export function PreferencesView({
         </p>
       </section>
 
+      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-black">
+            <PenLine size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold text-slate-900">Email signature</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Add a saved sign-off automatically or include it for an individual message in Compose.
+            </p>
+            <textarea
+              className="mt-3 min-h-24 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
+              maxLength={MAX_EMAIL_SIGNATURE_LENGTH}
+              onChange={(event) => onEmailSignatureChange(event.currentTarget.value)}
+              placeholder={"Best,\nYour name"}
+              value={emailSignature}
+            />
+            <label className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+              <input
+                checked={autoIncludeSignature}
+                className="size-4 accent-black"
+                disabled={!emailSignature.trim()}
+                onChange={(event) => onAutoIncludeSignatureChange(event.currentTarget.checked)}
+                type="checkbox"
+              />
+              Automatically add the signature to each email
+            </label>
+          </div>
+        </div>
+      </section>
+
       <section className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-black">
             <Music2 size={16} />
           </div>
           <div>
@@ -109,7 +149,7 @@ export function PreferencesView({
         <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
           <input
             checked={splashMusicEnabled}
-            className="size-4 accent-indigo-600"
+            className="size-4 accent-black"
             onChange={(event) => onSplashMusicChange(event.currentTarget.checked)}
             type="checkbox"
           />

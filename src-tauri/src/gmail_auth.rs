@@ -19,6 +19,8 @@ const PROFILE_URL: &str = "https://gmail.googleapis.com/gmail/v1/users/me/profil
 const CLIENT_ID_ERROR: &str = "Google rejected the OAuth client ID. Check the Desktop app client ID in .env.local, restart Timeless, and try again.";
 const CLIENT_SECRET_ERROR: &str = "Google requires a client secret for this OAuth client. Set VITE_GOOGLE_CLIENT_SECRET in .env.local using the value from your Desktop app OAuth client, then restart Timeless.";
 const GMAIL_API_DISABLED_ERROR: &str = "The Gmail API is disabled for this Google Cloud project. Enable Gmail API in the same project as your OAuth client, then wait a few minutes and retry: https://console.cloud.google.com/apis/library/gmail.googleapis.com";
+const GMAIL_REAUTH_REQUIRED_ERROR: &str =
+    "Your Gmail authorization expired or was revoked. Reconnect Gmail to continue.";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,6 +79,10 @@ fn is_missing_client_secret_error(description: &str) -> bool {
     description.contains("client_secret") && description.contains("missing")
 }
 
+fn is_expired_or_revoked_refresh_token(error: &str) -> bool {
+    error == "invalid_grant"
+}
+
 fn is_gmail_api_disabled_error(body: &str) -> bool {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
         return false;
@@ -119,6 +125,9 @@ pub(crate) fn response_json<T: for<'de> Deserialize<'de>>(response: Response) ->
         }
         let detail = match serde_json::from_str::<TokenError>(&body) {
             Ok(error) if is_client_id_error(&error.error) => return Err(CLIENT_ID_ERROR.into()),
+            Ok(error) if is_expired_or_revoked_refresh_token(&error.error) => {
+                return Err(GMAIL_REAUTH_REQUIRED_ERROR.into());
+            }
             Ok(error)
                 if error
                     .error_description

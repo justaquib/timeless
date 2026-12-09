@@ -25,6 +25,7 @@ export function DashboardView({
   replyError,
   recentSent,
   onRefreshReplies,
+  onReconnectGmail,
   onCompose,
   onViewSent,
 }: {
@@ -37,6 +38,7 @@ export function DashboardView({
   replyError: string | null;
   recentSent: SentMailRecord[];
   onRefreshReplies: () => void;
+  onReconnectGmail: () => void;
   onCompose: () => void;
   onViewSent: () => void;
 }) {
@@ -64,12 +66,12 @@ export function DashboardView({
       <div className="grid gap-3 sm:grid-cols-2">
         <section className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center justify-between">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-gray-100 text-black">
               <Send size={18} />
             </div>
             <select
               aria-label="Emails sent time period"
-              className="max-w-32 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-600 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+              className="max-w-32 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-600 outline-none focus:border-gray-500 focus:ring-2 focus:ring-gray-200"
               onChange={(event) => {
                 const selected = sentPeriodOptions.find(
                   (option) => option.value === event.currentTarget.value,
@@ -114,7 +116,20 @@ export function DashboardView({
               ? `Gmail inbox · replies to Timeless mail from ${gmailAccount}`
               : "Sign in with Gmail to count replies"}
           </p>
-          {replyError && <p className="mt-2 text-xs text-rose-600">{replyError}</p>}
+          {replyError && (
+            <div className="mt-2">
+              <p className="text-xs text-rose-600">{replyError}</p>
+              {replyError.includes("Reconnect Gmail") && (
+                <button
+                  className="mt-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  onClick={onReconnectGmail}
+                  type="button"
+                >
+                  Reconnect Gmail
+                </button>
+              )}
+            </div>
+          )}
         </section>
       </div>
 
@@ -125,7 +140,7 @@ export function DashboardView({
             <p className="mt-1 text-xs text-slate-500">The latest messages from your Timeless workspace.</p>
           </div>
           <button
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-black hover:text-gray-950"
             onClick={onViewSent}
             type="button"
           >

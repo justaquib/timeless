@@ -1,0 +1,89 @@
+.task-card {
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  border: 1px solid var(--task-border);
+  border-radius: 1rem;
+  background: var(--task-bg);
+  color: var(--task-ink);
+  padding: 1rem;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.task-card:hover {
+  border-color: var(--task-accent);
+  transform: translateY(-1px);
+}
+
+.task-card--amber {
+  --task-bg: #28241b;
+  --task-border: #393222;
+  --task-ink: #f5ecd7;
+  --task-muted: #b6aa8d;
+  --task-accent: #d3b86f;
+}
+
+.task-card--blue {
+  --task-bg: #20282a;
+  --task-border: #2d3b3e;
+  --task-ink: #e2eff0;
+  --task-muted: #9eb5b7;
+  --task-accent: #83b9bd;
+}
+
+.task-card--violet {
+  --task-bg: #282332;
+  --task-border: #3a3349;
+  --task-ink: #eee7fb;
+  --task-muted: #b4a8cc;
+  --task-accent: #b49bdf;
+}
+
+.task-card--green {
+  --task-bg: #222a23;
+  --task-border: #344034;
+  --task-ink: #e6f0e2;
+  --task-muted: #a7bba2;
+  --task-accent: #99c18f;
+}
+
+.task-card__muted {
+  color: var(--task-muted);
+}
+
+.task-card__icon {
+  background: color-mix(in srgb, var(--task-accent) 15%, transparent);
+  color: var(--task-accent);
+}
+
+.workspace-theme.light-theme .task-card--amber {
+  --task-bg: #f7ebc8;
+  --task-border: #f0dfb1;
+  --task-ink: #302718;
+  --task-muted: #65573c;
+  --task-accent: #9c7930;
+}
+
+.workspace-theme.light-theme .task-card--blue {
+  --task-bg: #dcebea;
+  --task-border: #cce0df;
+  --task-ink: #1d2b2c;
+  --task-muted: #516869;
+  --task-accent: #4a8184;
+}
+
+.workspace-theme.light-theme .task-card--violet {
+  --task-bg: #e7dcfa;
+  --task-border: #d7c8f1;
+  --task-ink: #2d2440;
+  --task-muted: #66577f;
+  --task-accent: #7354a5;
+}
+
+.workspace-theme.light-theme .task-card--green {
+  --task-bg: #e1eddf;
+  --task-border: #cfdfcb;
+  --task-ink: #253326;
+  --task-muted: #5b715b;
+  --task-accent: #547a50;
+}

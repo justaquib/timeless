@@ -12,6 +12,9 @@ export interface Recipient {
   id: string;
   name: string;
   email: string;
+  phone?: string;
+  organisation?: string;
+  location?: string;
 }
 
 export interface MailTemplate {
@@ -134,6 +137,20 @@ export function renderTokens(value: string, recipient?: Recipient) {
   return value
     .replace(/\{\{\s*name\s*\}\}/gi, recipient?.name || "there")
     .replace(/\{\{\s*email\s*\}\}/gi, recipient?.email || "client@example.com");
+}
+
+export function appendSignature(body: string, signature: string) {
+  const cleanSignature = signature.trim();
+  if (!cleanSignature) return body;
+
+  const cleanBody = body.trimEnd();
+  if (
+    cleanBody === cleanSignature ||
+    cleanBody.endsWith(`\n${cleanSignature}`)
+  ) {
+    return body;
+  }
+  return cleanBody ? `${cleanBody}\n\n${cleanSignature}` : cleanSignature;
 }
 
 export function parseEmailAddressList(value: string, field: "CC" | "BCC") {

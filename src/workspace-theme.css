@@ -23,17 +23,17 @@
   background-color: #303030;
 }
 
-.workspace-theme .bg-indigo-50,
-.workspace-theme .bg-indigo-50\/70 {
+.workspace-theme .bg-gray-100,
+.workspace-theme .bg-gray-100\/70 {
   background-color: #1b1b1b;
 }
 
-.workspace-theme .bg-indigo-100 {
+.workspace-theme .bg-gray-200 {
   background-color: #292929;
 }
 
-.workspace-theme .bg-indigo-600,
-.workspace-theme .bg-indigo-700 {
+.workspace-theme .bg-black,
+.workspace-theme .bg-gray-900 {
   background-color: #eeeeee;
 }
 
@@ -74,8 +74,8 @@
 .workspace-theme .border-slate-100,
 .workspace-theme .border-slate-200,
 .workspace-theme .border-slate-200\/80,
-.workspace-theme .border-indigo-100,
-.workspace-theme .border-indigo-200 {
+.workspace-theme .border-gray-200,
+.workspace-theme .border-gray-300 {
   border-color: #292929;
 }
 
@@ -108,16 +108,16 @@
   color: #666666;
 }
 
-.workspace-theme .text-indigo-700,
-.workspace-theme .text-indigo-600 {
+.workspace-theme .text-gray-900,
+.workspace-theme .text-black {
   color: #e8e8e8;
 }
 
-.workspace-theme .text-indigo-500 {
+.workspace-theme .text-gray-1000 {
   color: #bdbdbd;
 }
 
-.workspace-theme .text-indigo-400 {
+.workspace-theme .text-gray-500 {
   color: #999999;
 }
 
@@ -149,8 +149,8 @@
   color: #c3a9dc;
 }
 
-.workspace-theme .bg-indigo-600.text-white,
-.workspace-theme .bg-indigo-700.text-white {
+.workspace-theme .bg-black.text-white,
+.workspace-theme .bg-gray-900.text-white {
   color: #101010;
 }
 
@@ -160,7 +160,7 @@
 
 .workspace-theme .hover\:bg-slate-50:hover,
 .workspace-theme .hover\:bg-slate-100:hover,
-.workspace-theme .hover\:bg-indigo-50:hover {
+.workspace-theme .hover\:bg-gray-100:hover {
   background-color: #242424;
 }
 
@@ -190,6 +190,13 @@
   color-scheme: light;
   background: #f5f6fa;
 }
+.workspace-theme .text-amber-900 {
+  @apply text-amber-400;
+}
+
+.workspace-theme.workspace-theme.light-theme .text-amber-900 {
+  @apply text-amber-900;
+}
 
 .workspace-theme.light-theme .bg-white {
   background-color: #ffffff;
@@ -211,17 +218,17 @@
   background-color: #e2e8f0;
 }
 
-.workspace-theme.light-theme .bg-indigo-50,
-.workspace-theme.light-theme .bg-indigo-50\/70 {
+.workspace-theme.light-theme .bg-gray-100,
+.workspace-theme.light-theme .bg-gray-100\/70 {
   background-color: #eef2ff;
 }
 
-.workspace-theme.light-theme .bg-indigo-100 {
+.workspace-theme.light-theme .bg-gray-200 {
   background-color: #e0e7ff;
 }
 
-.workspace-theme.light-theme .bg-indigo-600,
-.workspace-theme.light-theme .bg-indigo-700 {
+.workspace-theme.light-theme .bg-black,
+.workspace-theme.light-theme .bg-gray-900 {
   background-color: #4f46e5;
 }
 
@@ -268,11 +275,11 @@
   border-color: #e2e8f0;
 }
 
-.workspace-theme.light-theme .border-indigo-100 {
+.workspace-theme.light-theme .border-gray-200 {
   border-color: #e0e7ff;
 }
 
-.workspace-theme.light-theme .border-indigo-200 {
+.workspace-theme.light-theme .border-gray-300 {
   border-color: #c7d2fe;
 }
 
@@ -308,19 +315,19 @@
   color: #cbd5e1;
 }
 
-.workspace-theme.light-theme .text-indigo-700 {
+.workspace-theme.light-theme .text-gray-900 {
   color: #4338ca;
 }
 
-.workspace-theme.light-theme .text-indigo-600 {
+.workspace-theme.light-theme .text-black {
   color: #4f46e5;
 }
 
-.workspace-theme.light-theme .text-indigo-500 {
+.workspace-theme.light-theme .text-gray-1000 {
   color: #6366f1;
 }
 
-.workspace-theme.light-theme .text-indigo-400 {
+.workspace-theme.light-theme .text-gray-500 {
   color: #818cf8;
 }
 
@@ -364,8 +371,8 @@
   color: #7c3aed;
 }
 
-.workspace-theme.light-theme .bg-indigo-600.text-white,
-.workspace-theme.light-theme .bg-indigo-700.text-white {
+.workspace-theme.light-theme .bg-black.text-white,
+.workspace-theme.light-theme .bg-gray-900.text-white {
   color: #ffffff;
 }
 
@@ -378,7 +385,7 @@
 }
 
 .workspace-theme.light-theme .hover\:bg-slate-100:hover,
-.workspace-theme.light-theme .hover\:bg-indigo-50:hover {
+.workspace-theme.light-theme .hover\:bg-gray-100:hover {
   background-color: #f1f5f9;
 }
 

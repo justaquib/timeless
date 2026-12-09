@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
 import { LogOut, Settings, ShieldCheck } from "lucide-react";
@@ -24,12 +24,14 @@ import { RecipientPickerModal } from "./components/RecipientPickerModal";
 import { PreferencesContainer } from "./components/PreferencesContainer";
 import { WebScraperContainer } from "./components/WebScraperContainer";
 import { TasksContainer } from "./components/TasksContainer";
+import { VaultContainer } from "./components/VaultContainer";
 import { useGmailAuth } from "./hooks/useGmailAuth";
 import { useGmailReplyCount } from "./hooks/useGmailReplyCount";
 import { sentMailHistoryQueryKey, useSentMailHistory } from "./hooks/useSentMailHistory";
 import { useSendQueue } from "./hooks/useSendQueue";
 import { useMailSendQuota, useSmtpSettings } from "./hooks/useSmtpSettings";
 import { useRecipientSelection } from "./hooks/useRecipientSelection";
+import { useWindowAppearance } from "./hooks/useWindowAppearance";
 
 function WorkspaceApp({
   gmailAccount,
@@ -59,7 +61,7 @@ function WorkspaceApp({
   const [draftBody, setDraftBody] = useState(
     () => useMailerStore.getState().templates[0]?.body ?? "",
   );
-  const { queue, sending, send, stop } = useSendQueue();
+  const { queue, sending, send, stop, signature } = useSendQueue();
   const templates = useMailerStore((state) => state.templates);
   const addTemplate = useMailerStore((state) => state.addTemplate);
   const updateTemplate = useMailerStore((state) => state.updateTemplate);
@@ -244,28 +246,31 @@ function WorkspaceApp({
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1500px] px-4 py-5 sm:px-6 lg:px-7">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">{sectionDetails[activeSection].title}</h1>
-              <p className="mt-1 text-xs text-slate-500">{sectionDetails[activeSection].description}</p>
+        <main className="mx-auto max-w-[1500px] px-4 py-5 pb-24 sm:px-6 lg:px-7">
+          {activeSection !== "tasks" && activeSection !== "vault" && (
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-semibold tracking-tight text-slate-900">{sectionDetails[activeSection].title}</h1>
+                <p className="mt-1 text-xs text-slate-500">{sectionDetails[activeSection].description}</p>
+              </div>
+              {activeSection === "compose" && (
+                <button
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-sm hover:border-gray-300 hover:text-gray-900"
+                  disabled={sending}
+                  onClick={() => setSettingsOpen(true)}
+                  type="button"
+                >
+                  <Settings size={15} /> {smtpSettings ? "Mail settings" : "Connect mail"}
+                </button>
+              )}
             </div>
-            {activeSection === "compose" && (
-              <button
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-700"
-                disabled={sending}
-                onClick={() => setSettingsOpen(true)}
-                type="button"
-              >
-                <Settings size={15} /> {smtpSettings ? "Mail settings" : "Connect mail"}
-              </button>
-            )}
-          </div>
+          )}
 
           {activeSection === "dashboard" && (
             <DashboardView
               gmailAccount={gmailAccount}
               onCompose={() => setActiveSection("compose")}
+              onReconnectGmail={onSignOut}
               onRefreshReplies={() => void gmailReplies.refetch()}
               onSentPeriodChange={setSentPeriod}
               onViewSent={() => setActiveSection("activity")}
@@ -290,7 +295,7 @@ function WorkspaceApp({
               onRequestSend={requestSend}
               onSaveDraft={saveFromCompose}
               onStop={stopSending}
-              queue={queue}
+              queue={queue} signature={signature}
               attachments={selectedTemplate?.attachments ?? []}
               recipients={recipients}
               setBcc={setDraftBcc}
@@ -325,11 +330,14 @@ function WorkspaceApp({
           )}
           {activeSection === "scraper" && <WebScraperContainer />}
           {activeSection === "tasks" && <TasksContainer />}
+          {activeSection === "vault" && <VaultContainer />}
           {activeSection === "preferences" && <PreferencesContainer />}
 
-          <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-[11px] text-slate-400">
-            <span>Timeless · Your workspace, your pace</span>
-            <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} /> Credentials stored locally on this device</span>
+          <footer className="fixed bottom-0 left-[220px] right-0 z-10 border-t border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-7">
+            <div className="mx-auto flex min-h-8 max-w-[1500px] flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span>Timeless · Your workspace, your pace</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} /> Credentials stored locally on this device</span>
+            </div>
           </footer>
         </main>
       </div>
@@ -361,11 +369,11 @@ export function App() {
   const [splashComplete, setSplashComplete] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
   const musicEnabled = usePreferencesStore((state) => state.splashMusicEnabled);
+  useWindowAppearance();
   const gmailAuth = useGmailAuth();
-  const completeSplash = useCallback(() => setSplashComplete(true), []);
 
   if (!splashComplete) {
-    return <SplashScreen musicEnabled={musicEnabled} onComplete={completeSplash} />;
+    return <SplashScreen musicEnabled={musicEnabled} onComplete={() => setSplashComplete(true)} />;
   }
 
   if (isTauri() && !gmailAuth.account && !offlineMode) {

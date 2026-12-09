@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { renderTokens } from "../domain/mailer";
+import { appendSignature, renderTokens } from "../domain/mailer";
 import type { EmailCopyRecipients, MailAttachment, QueueItem, Recipient } from "../domain/mailer";
 import { sendEmail } from "../services/mailerApi";
 import { useMailerStore } from "../store/mailerStore";
+import { usePreferencesStore } from "../store/preferencesStore";
 
 interface SendQueueInput extends EmailCopyRecipients {
   recipients: Recipient[];
@@ -24,8 +25,16 @@ export interface SendQueueResult {
 export function useSendQueue() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [sending, setSending] = useState(false);
+  const [signatureOverride, setSignatureOverride] = useState<boolean | null>(null);
   const stopRequested = useRef(false);
   const sendingRef = useRef(false);
+  const emailSignature = usePreferencesStore((state) => state.emailSignature);
+  const autoIncludeSignature = usePreferencesStore((state) => state.autoIncludeSignature);
+  const signatureIncluded = signatureOverride ?? autoIncludeSignature;
+
+  useEffect(() => {
+    setSignatureOverride(null);
+  }, [autoIncludeSignature]);
 
   const send = async ({
     recipients,
@@ -76,7 +85,12 @@ export function useSendQueue() {
             ccEmails,
             bccEmails,
             subject: personalizedSubject,
-            body: renderTokens(body, recipient),
+            body: signatureIncluded
+              ? appendSignature(
+                  renderTokens(body, recipient),
+                  renderTokens(emailSignature, recipient),
+                )
+              : renderTokens(body, recipient),
             attachments,
           });
           sent += 1;
@@ -126,5 +140,16 @@ export function useSendQueue() {
     stopRequested.current = true;
   };
 
-  return { queue, sending, send, stop };
+  return {
+    queue,
+    sending,
+    send,
+    stop,
+    signature: {
+      text: emailSignature,
+      included: signatureIncluded,
+      automatic: autoIncludeSignature && signatureOverride === null,
+      onToggle: () => setSignatureOverride(!signatureIncluded),
+    },
+  };
 }

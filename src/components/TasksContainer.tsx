@@ -69,6 +69,12 @@ export function TasksContainer() {
     void persist({ ...task, completed: !task.completed, updatedAt: Date.now() });
   };
 
+  const editTask = async (task: Task) => {
+    const saved = await persist({ ...task, updatedAt: Date.now() });
+    if (saved) toast.success("Task updated.");
+    return saved === true;
+  };
+
   const removeTask = async (id: string) => {
     if (!isTauri()) return;
     try {
@@ -84,6 +90,7 @@ export function TasksContainer() {
     <TasksView
       loading={loading}
       notes={notes}
+      onEditTask={editTask}
       onNotesChange={setNotes}
       onAddTask={(event) => void addTask(event)}
       onTitleChange={setTitle}

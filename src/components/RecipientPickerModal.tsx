@@ -74,14 +74,14 @@ export function RecipientPickerModal({
             <input
               aria-label="Search audience contacts"
               autoFocus
-              className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+              className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by name or email"
               type="search"
               value={search}
             />
           </label>
-          <span className="rounded-full bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700">
+          <span className="rounded-full bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-900">
             {selected.size} selected
           </span>
         </div>
@@ -97,7 +97,7 @@ export function RecipientPickerModal({
                 Add contacts or import a list first. Contacts will not be selected automatically.
               </p>
               <button
-                className="mt-4 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="mt-4 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-900"
                 onClick={onManageContacts}
                 type="button"
               >
@@ -113,7 +113,7 @@ export function RecipientPickerModal({
                     <label className="flex cursor-pointer items-center gap-3 py-3.5 hover:bg-slate-50/80">
                       <input
                         checked={isSelected}
-                        className="size-4 accent-indigo-600"
+                        className="size-4 accent-black"
                         disabled={disabled}
                         onChange={() => onToggleRecipient(recipient.id)}
                         type="checkbox"
@@ -131,7 +131,7 @@ export function RecipientPickerModal({
                           </span>
                         )}
                       </span>
-                      <span className={`inline-flex items-center gap-1 text-xs font-medium ${isSelected ? "text-indigo-700" : "text-slate-400"}`}>
+                      <span className={`inline-flex items-center gap-1 text-xs font-medium ${isSelected ? "text-gray-900" : "text-slate-400"}`}>
                         {isSelected && <Check size={14} />}
                         {isSelected ? "Selected" : "Add"}
                       </span>
@@ -168,7 +168,7 @@ export function RecipientPickerModal({
               </button>
             )}
             <button
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-xl bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-900"
               onClick={onClose}
               type="button"
             >

@@ -4,6 +4,7 @@ import { createJSONStorage } from "zustand/middleware";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   defaultDailyLimits,
+  MAX_EMAIL_SIGNATURE_LENGTH,
   normalizeDailyRecipientLimit,
 } from "../domain/preferences";
 import type { Appearance, DailyLimits, MailProviderFamily } from "../domain/preferences";
@@ -34,9 +35,13 @@ interface PreferencesState {
   appearance: Appearance;
   dailyLimits: DailyLimits;
   splashMusicEnabled: boolean;
+  emailSignature: string;
+  autoIncludeSignature: boolean;
   setAppearance: (appearance: Appearance) => void;
   setDailyLimit: (provider: MailProviderFamily, limit: number) => void;
   setSplashMusicEnabled: (enabled: boolean) => void;
+  setEmailSignature: (signature: string) => void;
+  setAutoIncludeSignature: (enabled: boolean) => void;
 }
 
 export const usePreferencesStore = create<PreferencesState>()(
@@ -45,6 +50,8 @@ export const usePreferencesStore = create<PreferencesState>()(
       appearance: "dark",
       dailyLimits: { ...defaultDailyLimits },
       splashMusicEnabled: true,
+      emailSignature: "",
+      autoIncludeSignature: false,
       setAppearance: (appearance) => set({ appearance }),
       setDailyLimit: (provider, limit) =>
         set((state) => ({
@@ -54,19 +61,53 @@ export const usePreferencesStore = create<PreferencesState>()(
           },
         })),
       setSplashMusicEnabled: (splashMusicEnabled) => set({ splashMusicEnabled }),
+      setEmailSignature: (emailSignature) =>
+        set((state) => {
+          const savedSignature = emailSignature.slice(0, MAX_EMAIL_SIGNATURE_LENGTH);
+          return {
+            emailSignature: savedSignature,
+            autoIncludeSignature: savedSignature.trim()
+              ? state.autoIncludeSignature
+              : false,
+          };
+        }),
+      setAutoIncludeSignature: (autoIncludeSignature) =>
+        set((state) => ({
+          autoIncludeSignature:
+            autoIncludeSignature && Boolean(state.emailSignature.trim()),
+        })),
     }),
     {
       name: "timeless-preferences",
       storage,
-      partialize: ({ appearance, dailyLimits, splashMusicEnabled }) => ({
+      partialize: ({
         appearance,
         dailyLimits,
         splashMusicEnabled,
+        emailSignature,
+        autoIncludeSignature,
+      }) => ({
+        appearance,
+        dailyLimits,
+        splashMusicEnabled,
+        emailSignature,
+        autoIncludeSignature,
       }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<
-          Pick<PreferencesState, "appearance" | "dailyLimits" | "splashMusicEnabled">
+          Pick<
+            PreferencesState,
+            | "appearance"
+            | "dailyLimits"
+            | "splashMusicEnabled"
+            | "emailSignature"
+            | "autoIncludeSignature"
+          >
         >;
+        const emailSignature =
+          typeof persisted.emailSignature === "string"
+            ? persisted.emailSignature.slice(0, MAX_EMAIL_SIGNATURE_LENGTH)
+            : "";
         const savedLimits =
           typeof persisted.dailyLimits === "object" && persisted.dailyLimits !== null
             ? (persisted.dailyLimits as Partial<DailyLimits>)
@@ -100,6 +141,9 @@ export const usePreferencesStore = create<PreferencesState>()(
             typeof persisted.splashMusicEnabled === "boolean"
               ? persisted.splashMusicEnabled
               : true,
+          emailSignature,
+          autoIncludeSignature:
+            Boolean(emailSignature.trim()) && persisted.autoIncludeSignature === true,
         };
       },
     },

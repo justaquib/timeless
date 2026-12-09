@@ -64,7 +64,7 @@ export function WebScraperView({
     <div className="space-y-4">
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="mb-4 flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-black">
             <Globe2 size={18} />
           </div>
           <div>
@@ -81,7 +81,7 @@ export function WebScraperView({
               Website URL
               <input
                 autoComplete="url"
-                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-gray-500 focus:ring-2 focus:ring-gray-200"
                 onChange={(event) => onWebsiteChange(event.currentTarget.value)}
                 placeholder="https://example.com/jobs"
                 required
@@ -92,7 +92,7 @@ export function WebScraperView({
             <label className="block text-xs font-medium text-slate-600">
               Keyword or phrase
               <input
-                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-gray-500 focus:ring-2 focus:ring-gray-200"
                 onChange={(event) => onKeywordChange(event.currentTarget.value)}
                 placeholder="e.g. product designer"
                 required
@@ -104,7 +104,7 @@ export function WebScraperView({
             <label className="block min-w-48 text-xs font-medium text-slate-600">
               <span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> Time range</span>
               <select
-                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-indigo-400"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-gray-500"
                 onChange={(event) => {
                   const option = timeframeOptions.find(
                     (item) => item.value === event.currentTarget.value,
@@ -122,7 +122,7 @@ export function WebScraperView({
               <label className="block min-w-48 text-xs font-medium text-slate-600">
                 <span className="inline-flex items-center gap-1.5"><CalendarDays size={13} /> Start date</span>
                 <input
-                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-indigo-400"
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-gray-500"
                   onChange={(event) => onSinceDateChange(event.currentTarget.value)}
                   required
                   type="date"
@@ -131,7 +131,7 @@ export function WebScraperView({
               </label>
             )}
             <button
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loading}
               type="submit"
             >
@@ -178,7 +178,7 @@ export function WebScraperView({
               <p className="mt-1 text-xs text-slate-500">
                 Scanned {results.scannedCount} page{results.scannedCount === 1 ? "" : "s"} · sorted by published date
               </p>
-              <button className="mt-2 text-xs font-semibold text-indigo-600 hover:text-indigo-700" onClick={onSaveResults} type="button">Save these results</button>
+              <button className="mt-2 text-xs font-semibold text-black hover:text-gray-900" onClick={onSaveResults} type="button">Save these results</button>
             {results.failedCount > 0 && (
               <p className="mt-2 text-xs text-amber-700" role="status">
                 {results.failedCount} linked page{results.failedCount === 1 ? "" : "s"} could not be scanned. First error: {results.firstFailure}

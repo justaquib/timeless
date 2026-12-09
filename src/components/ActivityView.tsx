@@ -74,7 +74,7 @@ export function ActivityView({
             </div>
             {visibleCount < sentMail.length && (
               <button
-                className="w-full border-t border-slate-100 px-5 py-3 text-xs font-semibold text-indigo-600 hover:bg-slate-50"
+                className="w-full border-t border-slate-100 px-5 py-3 text-xs font-semibold text-black hover:bg-slate-50"
                 onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
                 type="button"
               >
@@ -84,7 +84,7 @@ export function ActivityView({
           </>
         ) : (
           <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <div className="flex size-12 items-center justify-center rounded-2xl bg-gray-100 text-black">
               <MailCheck size={21} />
             </div>
             <p className="mt-3 text-sm font-semibold text-slate-800">No emails sent yet</p>

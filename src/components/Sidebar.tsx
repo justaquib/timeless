@@ -1,4 +1,4 @@
-import { Activity, ChevronDown, FileText, Gauge, Inbox, ListTodo, MoreHorizontal, Search, Send, Settings, SlidersHorizontal, Users } from "lucide-react";
+import { Activity, ChevronDown, FileText, Gauge, Inbox, KeyRound, ListTodo, MoreHorizontal, Search, Send, Settings, SlidersHorizontal, Users } from "lucide-react";
 import type { Section } from "../domain/workspace";
 import { useMailerStore } from "../store/mailerStore";
 
@@ -9,6 +9,7 @@ const navItems: { id: Section; label: string; icon: typeof Send }[] = [
   { id: "audience", label: "Audience", icon: Users },
   { id: "activity", label: "Sent", icon: Activity },
   { id: "tasks", label: "Tasks", icon: ListTodo },
+  { id: "vault", label: "Vault", icon: KeyRound },
   { id: "scraper", label: "Web scraper", icon: Search },
   { id: "preferences", label: "Preferences", icon: SlidersHorizontal },
 ];
@@ -30,7 +31,7 @@ export function Sidebar({
   return (
     <aside className="fixed inset-y-0 left-0 z-20 flex w-[220px] flex-col overflow-y-auto border-r border-t border-slate-200 bg-white px-3.5 py-4">
       <div className="flex items-center gap-3 px-2">
-        <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+        <div className="flex size-9 items-center justify-center rounded-xl bg-black text-white shadow-sm">
           <Send size={17} />
         </div>
         <div className="min-w-0">
@@ -44,7 +45,7 @@ export function Sidebar({
 
       <div className="mt-6 rounded-xl bg-slate-50 p-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-white text-black shadow-sm">
             <Inbox size={17} />
           </div>
           <div className="min-w-0 flex-1">
@@ -70,7 +71,7 @@ export function Sidebar({
           return (
             <button
               className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
-                active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                active ? "bg-gray-100 text-gray-900" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
               key={id}
               onClick={() => onNavigate(id)}
@@ -78,15 +79,15 @@ export function Sidebar({
             >
               <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
               <span className="flex-1">{label}</span>
-              {count !== undefined && <span className={`text-xs ${active ? "text-indigo-500" : "text-slate-400"}`}>{count}</span>}
+              {count !== undefined && <span className={`text-xs ${active ? "text-gray-1000" : "text-slate-400"}`}>{count}</span>}
             </button>
           );
         })}
       </nav>
 
       <div className="mt-auto">
-        {/* <div className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
-          <div className="flex items-center gap-2 text-indigo-700">
+        {/* <div className="mb-3 rounded-xl border border-gray-200 bg-gray-100/70 p-3">
+          <div className="flex items-center gap-2 text-gray-900">
             <Sparkles size={15} />
             <span className="text-xs font-semibold">Make room for what matters</span>
           </div>

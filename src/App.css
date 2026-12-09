@@ -22,6 +22,12 @@ html {
   --text-9xl: 7.6rem;
 }
 
+.workspace-theme:not(.light-theme) input::placeholder,
+.workspace-theme:not(.light-theme) textarea::placeholder {
+  color: #909090;
+  opacity: 1;
+}
+
 svg.lucide {
   scale: 0.92;
 }

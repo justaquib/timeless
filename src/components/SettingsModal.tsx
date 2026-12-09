@@ -66,7 +66,7 @@ export function SettingsModal({
   if (!open) return null;
 
   const formClass =
-    "mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100";
+    "mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-gray-500 focus:ring-4 focus:ring-gray-200";
   const smtpHost = watch("host").trim().toLowerCase();
   const gmailConfigured = smtpHost === "smtp.gmail.com";
   const configureProvider = (host: string) => {
@@ -93,7 +93,7 @@ export function SettingsModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <div className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-gray-100 text-black">
               <Settings size={20} />
             </div>
             <h2 className="text-xl font-semibold tracking-tight text-slate-900" id="settings-title">
@@ -110,7 +110,7 @@ export function SettingsModal({
                 { label: "Microsoft 365", host: "smtp.office365.com" },
               ].map(({ label, host }) => (
                 <button
-                  className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                  className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-gray-100 px-3.5 py-2.5 text-xs font-semibold text-gray-900 hover:bg-gray-200"
                   key={host}
                   onClick={() => configureProvider(host)}
                   type="button"
@@ -247,7 +247,7 @@ export function SettingsModal({
                 Cancel
               </button>
               <button
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={!isTauri() || saveMutation.isPending}
                 onClick={onSave}
                 type="button"

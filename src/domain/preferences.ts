@@ -2,6 +2,7 @@ export type Appearance = "dark" | "light";
 export type MailProviderFamily = "gmail" | "zoho" | "outlook" | "microsoft365" | "custom";
 export type DailyLimits = Record<MailProviderFamily, number>;
 
+export const MAX_EMAIL_SIGNATURE_LENGTH = 2_000;
 export const MIN_DAILY_RECIPIENT_LIMIT = 1;
 export const MAX_DAILY_RECIPIENT_LIMIT = 10_000;
 

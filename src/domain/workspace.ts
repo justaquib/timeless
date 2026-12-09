@@ -5,6 +5,7 @@ export type Section =
   | "audience"
   | "activity"
   | "tasks"
+  | "vault"
   | "scraper"
   | "preferences";
 
@@ -15,6 +16,7 @@ export const sectionDetails: Record<Section, { title: string; description: strin
   audience: { title: "Your audience", description: "Manage the people you want to reach." },
   activity: { title: "Sent emails", description: "Keep track of each individual delivery." },
   tasks: { title: "Tasks", description: "Capture and complete the things on your list." },
+  vault: { title: "Vault", description: "Keep private credentials and hidden items in one place." },
   scraper: { title: "Web scraper", description: "Find pages by keyword and date, then share a link." },
   preferences: { title: "Preferences", description: "Shape how Timeless looks and works for you." },
 };

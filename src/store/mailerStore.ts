@@ -9,6 +9,7 @@ interface MailerState {
   sentMail: SentMailRecord[];
   addRecipients: (recipients: Recipient[]) => number;
   removeRecipient: (id: string) => void;
+  updateRecipient: (recipient: Recipient) => void;
   addSentMail: (record: SentMailRecord) => void;
   addTemplate: (
     template: Omit<MailTemplate, "id" | "updatedAt" | "attachments"> & {
@@ -97,6 +98,12 @@ export const useMailerStore = create<MailerState>()(
       removeRecipient: (id) =>
         set((state) => ({
           recipients: state.recipients.filter((recipient) => recipient.id !== id),
+        })),
+      updateRecipient: (recipient) =>
+        set((state) => ({
+          recipients: state.recipients.map((current) =>
+            current.id === recipient.id ? recipient : current,
+          ),
         })),
       addSentMail: (record) =>
         set((state) => ({

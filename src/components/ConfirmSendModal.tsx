@@ -25,7 +25,7 @@ export function ConfirmSendModal({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
       <section aria-labelledby="confirm-title" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" role="dialog">
-        <div className="flex size-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Send size={20} /></div>
+        <div className="flex size-11 items-center justify-center rounded-2xl bg-gray-100 text-black"><Send size={20} /></div>
         <h2 className="mt-4 text-lg font-semibold text-slate-900" id="confirm-title">Ready to send?</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           This will send {count} separate email{count === 1 ? "" : "s"}, one at a time.
@@ -45,7 +45,7 @@ export function ConfirmSendModal({
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <button className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100" onClick={onClose} type="button">Review</button>
-          <button className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" onClick={onConfirm} type="button"><Send size={15} /> Send {count} email{count === 1 ? "" : "s"}</button>
+          <button className="inline-flex items-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-900" onClick={onConfirm} type="button"><Send size={15} /> Send {count} email{count === 1 ? "" : "s"}</button>
         </div>
       </section>
     </div>

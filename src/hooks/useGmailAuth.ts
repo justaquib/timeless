@@ -110,6 +110,7 @@ export function useGmailAuth() {
         redirectUri,
       });
       queryClient.setQueryData(gmailAuthQueryKey, account);
+      await queryClient.invalidateQueries({ queryKey: ["gmail-reply-count"] });
       return true;
     } catch (error) {
       setSignInError(error instanceof Error ? error.message : String(error));

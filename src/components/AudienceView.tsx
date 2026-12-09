@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { ArrowDownToLine, Plus, Search, Trash2, Users } from "lucide-react";
+import { ArrowDownToLine, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { z } from "zod";
 import { parseRecipientFile } from "../domain/mailer";
@@ -10,12 +10,22 @@ export function AudienceView() {
   const recipients = useMailerStore((state) => state.recipients);
   const addRecipients = useMailerStore((state) => state.addRecipients);
   const removeRecipient = useMailerStore((state) => state.removeRecipient);
+  const updateRecipient = useMailerStore((state) => state.updateRecipient);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [organisation, setOrganisation] = useState("");
+  const [location, setLocation] = useState("");
   const [search, setSearch] = useState("");
+  const [editingRecipient, setEditingRecipient] = useState<(typeof recipients)[number] | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editOrganisation, setEditOrganisation] = useState("");
+  const [editLocation, setEditLocation] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const visibleRecipients = recipients.filter((recipient) =>
-    `${recipient.name} ${recipient.email}`.toLowerCase().includes(search.toLowerCase()),
+    `${recipient.name} ${recipient.email} ${recipient.phone ?? ""} ${recipient.organisation ?? ""} ${recipient.location ?? ""}`.toLowerCase().includes(search.toLowerCase()),
   );
 
   const handleAdd = (event: FormEvent<HTMLFormElement>) => {
@@ -25,17 +35,28 @@ export function AudienceView() {
       toast.error("Enter a valid email address.");
       return;
     }
-    const added = addRecipients([{ id: crypto.randomUUID(), name: name.trim(), email: normalizedEmail }]);
+    const added = addRecipients([{ id: crypto.randomUUID(), name: name.trim(), email: normalizedEmail, phone: phone.trim(), organisation: organisation.trim(), location: location.trim() }]);
     if (added) {
       toast.success("Contact added.");
       setName("");
       setEmail("");
+      setPhone("");
+      setOrganisation("");
+      setLocation("");
     } else {
       toast.info(recipients.length >= 100 ? "Your list is limited to 100 contacts." : "That email is already on your list.");
     }
   };
 
-  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+  const startEdit = (recipient: (typeof recipients)[number]) => {
+    setEditingRecipient(recipient);
+    setEditName(recipient.name);
+    setEditEmail(recipient.email);
+    setEditPhone(recipient.phone ?? "");
+    setEditOrganisation(recipient.organisation ?? "");
+    setEditLocation(recipient.location ?? "");
+  };
+    const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
@@ -62,31 +83,49 @@ export function AudienceView() {
             <p className="text-sm font-semibold text-slate-900">Client list</p>
             <p className="mt-1 text-xs text-slate-500">Add contacts individually or import a CSV / text file.</p>
           </div>
-          <div className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700">{recipients.length} / 100 contacts</div>
+          <div className="rounded-xl bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-900">{recipients.length} / 100 contacts</div>
         </div>
-        <div className="mt-5 grid gap-3 rounded-2xl bg-slate-50 p-4 lg:grid-cols-[1fr_1.2fr_auto]">
+        <div className="mt-5 grid gap-3 rounded-2xl bg-slate-50 p-4 lg:grid-cols-[1fr_1.2fr_1fr_1fr_1fr_auto]">
           <form className="contents" onSubmit={handleAdd}>
             <input
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
               onChange={(event) => setName(event.target.value)}
               placeholder="Contact name"
               value={name}
             />
             <input
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
               onChange={(event) => setEmail(event.target.value)}
               placeholder="email@example.com"
               type="email"
               value={email}
             />
-            <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" type="submit"><Plus size={16} /> Add</button>
+            <input
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="Phone number"
+              value={phone}
+            />
+            <input
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
+              onChange={(event) => setOrganisation(event.target.value)}
+              placeholder="Organisation name"
+              value={organisation}
+            />
+            <input
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="Location"
+              value={location}
+            />
+            <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-900" type="submit"><Plus size={16} /> Add</button>
           </form>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] text-slate-400">CSV columns can be name and email. Maximum 100 unique addresses.</p>
           <input accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={handleFile} ref={fileInput} type="file" />
           <button
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:border-gray-300 hover:bg-gray-100 hover:text-gray-900"
             onClick={() => fileInput.current?.click()}
             type="button"
           >
@@ -103,7 +142,7 @@ export function AudienceView() {
           </div>
           <label className="relative block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-            <input className="w-52 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-400" onChange={(event) => setSearch(event.target.value)} placeholder="Search contacts" value={search} />
+            <input className="w-52 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-gray-500" onChange={(event) => setSearch(event.target.value)} placeholder="Search contacts" value={search} />
           </label>
         </div>
         {visibleRecipients.length ? (
@@ -114,8 +153,12 @@ export function AudienceView() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold text-slate-800">{recipient.name || "—"}</p>
                   <p className="truncate text-xs text-slate-500">{recipient.email}</p>
+                  {(recipient.phone || recipient.organisation || recipient.location) ? (
+                    <p className="truncate text-[11px] text-slate-400">{[recipient.phone, recipient.organisation, recipient.location].filter(Boolean).join(" · ")}</p>
+                  ) : null}
                 </div>
                 <span className="hidden rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-600 sm:inline">Ready</span>
+                <button aria-label={`Edit ${recipient.email}`} className="rounded-lg p-2 text-slate-300 hover:bg-gray-100 hover:text-gray-1000" onClick={() => startEdit(recipient)} type="button"><Pencil size={15} /></button>
                 <button aria-label={`Remove ${recipient.email}`} className="rounded-lg p-2 text-slate-300 hover:bg-rose-50 hover:text-rose-500" onClick={() => removeRecipient(recipient.id)} type="button"><Trash2 size={15} /></button>
               </div>
             ))}
@@ -128,6 +171,44 @@ export function AudienceView() {
           </div>
         )}
       </section>
+      {editingRecipient && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
+          <section aria-modal="true" className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl" role="dialog">
+            <h2 className="text-lg font-semibold text-slate-900">Edit contact</h2>
+            <form
+              className="mt-4 grid gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const normalizedEmail = editEmail.trim().toLowerCase();
+                if (!z.email().safeParse(normalizedEmail).success) {
+                  toast.error("Enter a valid email address.");
+                  return;
+                }
+                updateRecipient({
+                  id: editingRecipient.id,
+                  name: editName.trim(),
+                  email: normalizedEmail,
+                  phone: editPhone.trim(),
+                  organisation: editOrganisation.trim(),
+                  location: editLocation.trim(),
+                });
+                toast.success("Contact updated.");
+                setEditingRecipient(null);
+              }}
+            >
+              <input className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" onChange={(e) => setEditName(e.target.value)} placeholder="Contact name" value={editName} />
+              <input className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" onChange={(e) => setEditEmail(e.target.value)} placeholder="email@example.com" type="email" value={editEmail} />
+              <input className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" onChange={(e) => setEditPhone(e.target.value)} placeholder="Phone number" value={editPhone} />
+              <input className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" onChange={(e) => setEditOrganisation(e.target.value)} placeholder="Organisation name" value={editOrganisation} />
+              <input className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" onChange={(e) => setEditLocation(e.target.value)} placeholder="Location" value={editLocation} />
+              <div className="mt-2 flex justify-end gap-2">
+                <button className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100" onClick={() => setEditingRecipient(null)} type="button">Cancel</button>
+                <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-900" type="submit">Save</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

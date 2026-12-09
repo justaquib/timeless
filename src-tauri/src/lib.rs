@@ -13,14 +13,15 @@ use lettre::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+mod crypto;
+mod database;
 mod gmail;
 mod gmail_auth;
 mod gmail_auth_callback;
 mod gmail_replies;
-mod crypto;
-mod database;
 mod mail_limits;
 mod mail_sending;
+mod vault;
 mod web_scraping;
 
 const SMTP_SECRET_NAME: &str = "smtp-settings";
@@ -231,7 +232,10 @@ fn get_mail_send_quota(
 }
 
 #[tauri::command]
-fn save_smtp_settings(app: AppHandle, settings: SmtpSettings) -> Result<PublicSmtpSettings, String> {
+fn save_smtp_settings(
+    app: AppHandle,
+    settings: SmtpSettings,
+) -> Result<PublicSmtpSettings, String> {
     validate_settings(&settings)?;
     let serialized = serde_json::to_string(&settings)
         .map_err(|error| format!("Could not serialize SMTP settings: {error}"))?;
@@ -256,6 +260,8 @@ fn test_smtp_connection(settings: SmtpSettings) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(vault::VaultKey::default())
         .invoke_handler(tauri::generate_handler![
             database::load_workspace_state,
             database::save_workspace_state,
@@ -266,6 +272,22 @@ pub fn run() {
             database::get_tasks,
             database::save_task,
             database::delete_task,
+            vault::security::get_vault_status,
+            vault::security::create_vault,
+            vault::security::unlock_vault,
+            vault::security::lock_vault,
+            vault::recovery::recover_vault,
+            vault::recovery::complete_vault_recovery,
+            vault::recovery::recover_with_fresh_vault,
+            vault::recovery::update_vault_recovery,
+            vault::backup::save_master_password_backup,
+            vault::credentials::list_vault_credentials,
+            vault::credentials::save_vault_credential,
+            vault::credentials::delete_vault_credential,
+            vault::list_hidden_vault_items,
+            vault::pick_vault_item,
+            vault::hide_vault_item,
+            vault::unhide_vault_item,
             get_smtp_settings,
             get_mail_send_quota,
             gmail_auth::get_gmail_auth_account,

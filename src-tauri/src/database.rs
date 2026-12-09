@@ -40,14 +40,85 @@ pub(crate) fn open(app: &AppHandle) -> Result<Connection, String> {
                  id TEXT PRIMARY KEY, saved_at INTEGER NOT NULL, data TEXT NOT NULL
              );
              CREATE TABLE IF NOT EXISTS workspace_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-             CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);",
+             CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS vault_config (
+                 id INTEGER PRIMARY KEY CHECK (id = 1), salt TEXT NOT NULL, check_value TEXT NOT NULL,
+                 key_version INTEGER NOT NULL DEFAULT 0, master_salt TEXT, wrapped_dek_by_password TEXT,
+                 recovery_salt TEXT, wrapped_dek_by_recovery TEXT,
+                 recovery_failures INTEGER NOT NULL DEFAULT 0, recovery_locked_until INTEGER NOT NULL DEFAULT 0
+             );
+             CREATE TABLE IF NOT EXISTS vault_credentials (id TEXT PRIMARY KEY, encrypted_data TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS vault_hidden_items (id TEXT PRIMARY KEY, encrypted_data TEXT NOT NULL);",
         )
         .map_err(|error| format!("Could not initialize workspace database: {error}"))?;
+    ensure_vault_columns(&connection)?;
     Ok(connection)
+}
+
+fn ensure_vault_columns(connection: &Connection) -> Result<(), String> {
+    let mut statement = connection
+        .prepare("PRAGMA table_info(vault_config)")
+        .map_err(|error| format!("Could not inspect Vault schema: {error}"))?;
+    let existing = statement
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|error| format!("Could not inspect Vault schema: {error}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("Could not inspect Vault schema: {error}"))?;
+    drop(statement);
+
+    for (name, definition) in [
+        ("key_version", "key_version INTEGER NOT NULL DEFAULT 0"),
+        ("master_salt", "master_salt TEXT"),
+        ("wrapped_dek_by_password", "wrapped_dek_by_password TEXT"),
+        ("recovery_salt", "recovery_salt TEXT"),
+        ("wrapped_dek_by_recovery", "wrapped_dek_by_recovery TEXT"),
+        ("recovery_failures", "recovery_failures INTEGER NOT NULL DEFAULT 0"),
+        ("recovery_locked_until", "recovery_locked_until INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        if !existing.iter().any(|column| column == name) {
+            connection
+                .execute_batch(&format!("ALTER TABLE vault_config ADD COLUMN {definition}"))
+                .map_err(|error| format!("Could not update Vault schema: {error}"))?;
+        }
+    }
+    Ok(())
 }
 
 fn json_text(value: &Value) -> Result<String, String> {
     serde_json::to_string(value).map_err(|error| format!("Could not serialize workspace data: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::ensure_vault_columns;
+
+    #[test]
+    fn adds_envelope_columns_to_an_existing_vault_schema() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE vault_config (
+                     id INTEGER PRIMARY KEY, salt TEXT NOT NULL, check_value TEXT NOT NULL
+                 );
+                 INSERT INTO vault_config(id,salt,check_value) VALUES(1,'old-salt','old-check');",
+            )
+            .unwrap();
+
+        ensure_vault_columns(&connection).unwrap();
+        let (version, salt, check_value, failures): (i64, String, String, i64) = connection
+            .query_row(
+                "SELECT key_version,salt,check_value,recovery_failures FROM vault_config WHERE id=1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            (version, salt.as_str(), check_value.as_str(), failures),
+            (0, "old-salt", "old-check", 0)
+        );
+    }
 }
 
 pub(crate) fn save_persisted_state(
