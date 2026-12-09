@@ -34,7 +34,7 @@ export function GmailLoginScreen({
         <div className="mt-5 space-y-3 rounded-xl bg-neutral-900 p-3.5">
           <p className="flex items-start gap-2.5 text-xs leading-5 text-neutral-300">
             <ShieldCheck className="mt-0.5 shrink-0 text-emerald-600" size={16} />
-            Read-only inbox access. Timeless checks message headers for replies; it does not read or store message bodies.
+            Read-only inbox access. Timeless fetches reply text when you open Follow up; reply content is not stored.
           </p>
           <p className="flex items-start gap-2.5 text-xs leading-5 text-slate-600">
             <Mail className="mt-0.5 shrink-0 text-neutral-300" size={16} />

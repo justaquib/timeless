@@ -6,6 +6,7 @@ import type {
   MailAttachment,
   EmailCopyRecipients,
   PublicSmtpSettings,
+  GmailReply,
   SentMailRecord,
   SmtpFormValues,
 } from "../domain/mailer";
@@ -68,6 +69,25 @@ export function exchangeGmailOAuthCode({
 
 export function disconnectGmail() {
   return invoke<void>("disconnect_gmail");
+}
+
+export function getGmailReplies({
+  clientId,
+  clientSecret,
+  sentMessageIds,
+  dayStart,
+}: {
+  clientId: string;
+  clientSecret: string;
+  sentMessageIds: string[];
+  dayStart: number;
+}) {
+  return invoke<GmailReply[]>("get_gmail_replies", {
+    clientId,
+    clientSecret,
+    sentMessageIds,
+    dayStart,
+  });
 }
 
 export function getGmailReplyCount({

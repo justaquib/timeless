@@ -16,6 +16,7 @@ const GMAIL_SECRET_NAME: &str = "gmail-oauth";
 const CALLBACK_EVENT: &str = "gmail-oauth-callback";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const PROFILE_URL: &str = "https://gmail.googleapis.com/gmail/v1/users/me/profile";
+const GOOGLE_ACCOUNT_PROFILE_URL: &str = "https://www.googleapis.com/oauth2/v2/userinfo";
 const CLIENT_ID_ERROR: &str = "Google rejected the OAuth client ID. Check the Desktop app client ID in .env.local, restart Timeless, and try again.";
 const CLIENT_SECRET_ERROR: &str = "Google requires a client secret for this OAuth client. Set VITE_GOOGLE_CLIENT_SECRET in .env.local using the value from your Desktop app OAuth client, then restart Timeless.";
 const GMAIL_API_DISABLED_ERROR: &str = "The Gmail API is disabled for this Google Cloud project. Enable Gmail API in the same project as your OAuth client, then wait a few minutes and retry: https://console.cloud.google.com/apis/library/gmail.googleapis.com";
@@ -26,12 +27,16 @@ const GMAIL_REAUTH_REQUIRED_ERROR: &str =
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GmailAuthAccount {
     email: String,
+    name: Option<String>,
+    picture: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
 struct StoredGmailCredentials {
     email: String,
     refresh_token: String,
+    name: Option<String>,
+    picture: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -50,6 +55,12 @@ struct TokenError {
 #[serde(rename_all = "camelCase")]
 struct GmailProfile {
     email_address: String,
+}
+
+#[derive(Deserialize)]
+struct GoogleAccountProfile {
+    name: Option<String>,
+    picture: Option<String>,
 }
 
 fn stored_credentials(app: &AppHandle) -> Result<Option<StoredGmailCredentials>, String> {
@@ -161,7 +172,20 @@ fn fetch_profile(access_token: &str) -> Result<String, String> {
     Ok(profile.email_address)
 }
 
-pub(crate) fn refresh_access_token(app: &AppHandle, client_id: &str, client_secret: &str) -> Result<String, String> {
+fn fetch_google_account_profile(access_token: &str) -> Result<GoogleAccountProfile, String> {
+    let response = oauth_client()?
+        .get(GOOGLE_ACCOUNT_PROFILE_URL)
+        .bearer_auth(access_token)
+        .send()
+        .map_err(|error| format!("Could not read the Google account profile: {error}"))?;
+    response_json(response)
+}
+
+pub(crate) fn refresh_access_token(
+    app: &AppHandle,
+    client_id: &str,
+    client_secret: &str,
+) -> Result<String, String> {
     let credentials = stored_credentials(app)?
         .ok_or_else(|| "Sign in with Gmail to enable reply tracking.".to_string())?;
     let mut form = vec![
@@ -179,19 +203,28 @@ pub(crate) fn refresh_access_token(app: &AppHandle, client_id: &str, client_secr
         .map_err(|error| format!("Could not refresh Gmail access: {error}"))?;
     let token: TokenResponse = response_json(response)?;
     if let Some(refresh_token) = token.refresh_token {
-        save_credentials(app, &StoredGmailCredentials {
-            email: credentials.email,
-            refresh_token,
-        })?;
+        save_credentials(
+            app,
+            &StoredGmailCredentials {
+                email: credentials.email,
+                refresh_token,
+                name: credentials.name,
+                picture: credentials.picture,
+            },
+        )?;
     }
     Ok(token.access_token)
 }
 
 #[tauri::command]
 pub(crate) fn get_gmail_auth_account(app: AppHandle) -> Result<Option<GmailAuthAccount>, String> {
-    Ok(stored_credentials(&app)?.map(|credentials| GmailAuthAccount {
-        email: credentials.email,
-    }))
+    Ok(
+        stored_credentials(&app)?.map(|credentials| GmailAuthAccount {
+            email: credentials.email,
+            name: credentials.name,
+            picture: credentials.picture,
+        }),
+    )
 }
 
 #[tauri::command]
@@ -331,6 +364,8 @@ fn exchange_gmail_oauth_code_sync(
         .map_err(|error| format!("Could not exchange the Gmail authorization code: {error}"))?;
     let token: TokenResponse = response_json(response)?;
     let email = fetch_profile(&token.access_token)?;
+    let profile = fetch_google_account_profile(&token.access_token)?;
+    let picture = profile.picture.filter(|url| url.starts_with("https://"));
     let previous = stored_credentials(app)?;
     let refresh_token = match token.refresh_token {
         Some(refresh_token) => refresh_token,
@@ -342,11 +377,20 @@ fn exchange_gmail_oauth_code_sync(
                     .to_string()
             })?,
     };
-    save_credentials(app, &StoredGmailCredentials {
-        email: email.clone(),
-        refresh_token,
-    })?;
-    Ok(GmailAuthAccount { email })
+    save_credentials(
+        app,
+        &StoredGmailCredentials {
+            email: email.clone(),
+            refresh_token,
+            name: profile.name.clone(),
+            picture: picture.clone(),
+        },
+    )?;
+    Ok(GmailAuthAccount {
+        email,
+        name: profile.name,
+        picture,
+    })
 }
 
 #[tauri::command]

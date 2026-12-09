@@ -40,7 +40,7 @@ export function useGmailReplyCount(
   }, [dayStart]);
 
   return useQuery({
-    queryKey: ["gmail-reply-count", gmailAccountEmail, dayStart],
+    queryKey: ["gmail-reply-count", gmailAccountEmail, dayStart, sentMessageIds],
     queryFn: () =>
       sentMessageIds.length
         ? getGmailReplyCount({

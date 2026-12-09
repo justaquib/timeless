@@ -1,7 +1,8 @@
 use crate::gmail_auth_callback::{decode_query_component, parse_callback_request};
 
 use super::{
-    is_client_id_error, is_expired_or_revoked_refresh_token, is_gmail_api_disabled_error,
+    GoogleAccountProfile, StoredGmailCredentials, is_client_id_error,
+    is_expired_or_revoked_refresh_token, is_gmail_api_disabled_error,
     is_missing_client_secret_error,
 };
 
@@ -33,6 +34,27 @@ fn disabled_gmail_api_errors_are_recognized_from_google_error_reasons() {
         r#"{"error":{"errors":[{"reason":"invalid_grant"}]}}"#
     ));
     assert!(!is_gmail_api_disabled_error("not json"));
+}
+
+#[test]
+fn older_stored_gmail_credentials_load_without_profile_fields() {
+    let credentials: StoredGmailCredentials =
+        serde_json::from_str(r#"{"email":"user@gmail.com","refresh_token":"token"}"#).unwrap();
+    assert_eq!(credentials.name, None);
+    assert_eq!(credentials.picture, None);
+}
+
+#[test]
+fn google_account_profile_deserializes_name_and_picture() {
+    let profile: GoogleAccountProfile = serde_json::from_str(
+        r#"{"name":"Alex Example","picture":"https://example.com/avatar.jpg"}"#,
+    )
+    .unwrap();
+    assert_eq!(profile.name.as_deref(), Some("Alex Example"));
+    assert_eq!(
+        profile.picture.as_deref(),
+        Some("https://example.com/avatar.jpg")
+    );
 }
 
 #[test]

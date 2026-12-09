@@ -13,7 +13,7 @@ import {
 import { googleClientId, googleClientSecret } from "../config";
 
 export const gmailAuthQueryKey = ["gmail-auth-account"] as const;
-const gmailScope = "https://www.googleapis.com/auth/gmail.readonly";
+const gmailScope = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.profile";
 const callbackEventName = "gmail-oauth-callback";
 const clientIdErrorCodes = new Set(["invalid_client", "unauthorized_client", "deleted_client"]);
 const clientIdHelp =
@@ -110,6 +110,7 @@ export function useGmailAuth() {
         redirectUri,
       });
       queryClient.setQueryData(gmailAuthQueryKey, account);
+      await queryClient.invalidateQueries({ queryKey: ["gmail-replies"] });
       await queryClient.invalidateQueries({ queryKey: ["gmail-reply-count"] });
       return true;
     } catch (error) {

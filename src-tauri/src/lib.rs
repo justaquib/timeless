@@ -295,6 +295,7 @@ pub fn run() {
             gmail_auth::exchange_gmail_oauth_code,
             gmail_auth::disconnect_gmail,
             gmail_replies::get_gmail_reply_count,
+            gmail_replies::get_gmail_replies,
             gmail_replies::recover_gmail_sent_mail,
             web_scraping::fetch_scrape_page,
             save_smtp_settings,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
-import { LogOut, Settings, ShieldCheck } from "lucide-react";
+import { Settings, ShieldCheck } from "lucide-react";
 import { toast } from "react-toastify";
 import { useMailerStore } from "./store/mailerStore";
 import { usePreferencesStore } from "./store/preferencesStore";
@@ -13,20 +13,20 @@ import type { Section } from "./domain/workspace";
 import { ActivityView } from "./components/ActivityView";
 import { AudienceView } from "./components/AudienceView";
 import { ComposeView } from "./components/ComposeView";
-import { ConfirmSendModal } from "./components/ConfirmSendModal";
-import { DashboardView } from "./components/DashboardView";
+import { DashboardContainer } from "./components/DashboardContainer";
 import { GmailLoginScreen } from "./components/GmailLoginScreen";
-import { SettingsModal } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
 import { SplashScreen } from "./components/SplashScreen";
 import { TemplatesView } from "./components/TemplatesView";
-import { RecipientPickerModal } from "./components/RecipientPickerModal";
+import { RepliesContainer } from "./components/RepliesContainer";
+import { WorkspaceModals } from "./components/WorkspaceModals";
+import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { PreferencesContainer } from "./components/PreferencesContainer";
 import { WebScraperContainer } from "./components/WebScraperContainer";
 import { TasksContainer } from "./components/TasksContainer";
 import { VaultContainer } from "./components/VaultContainer";
 import { useGmailAuth } from "./hooks/useGmailAuth";
-import { useGmailReplyCount } from "./hooks/useGmailReplyCount";
+import { useReplyFollowUp } from "./hooks/useReplyFollowUp";
 import { sentMailHistoryQueryKey, useSentMailHistory } from "./hooks/useSentMailHistory";
 import { useSendQueue } from "./hooks/useSendQueue";
 import { useMailSendQuota, useSmtpSettings } from "./hooks/useSmtpSettings";
@@ -35,10 +35,14 @@ import { useWindowAppearance } from "./hooks/useWindowAppearance";
 
 function WorkspaceApp({
   gmailAccount,
+  gmailName,
+  gmailPicture,
   onSignOut,
   onConnectGmail,
 }: {
   gmailAccount?: string;
+  gmailName?: string | null;
+  gmailPicture?: string | null;
   onSignOut: () => void;
   onConnectGmail: () => void;
 }) {
@@ -74,17 +78,22 @@ function WorkspaceApp({
     smtpSettings?.username,
     activeDailyLimit,
   );
-  const gmailReplies = useGmailReplyCount(
-    gmailAccount,
-    sentMail,
-    activeSection === "dashboard",
-  );
   const queryClient = useQueryClient();
   const { audience, recipients, selectedIds, pickerOpen, openPicker, closePicker,
     toggleRecipient, removeRecipient, clearSelection } = useRecipientSelection();
+  const followUp = useReplyFollowUp({
+    clearSelection,
+    setDraftSubject,
+    setDraftBody,
+    setDraftCc,
+    setDraftBcc,
+    setSelectedTemplateId,
+    setActiveSection,
+  });
+  const activeRecipients = followUp.recipient ? [followUp.recipient] : recipients;
   const selectedTemplate = templates.find((template) => template.id === selectedTemplateId);
   const deliveryRecipientCount = (copies: EmailCopyRecipients) =>
-    recipients.length * (1 + copies.ccEmails.length + copies.bccEmails.length);
+    activeRecipients.length * (1 + copies.ccEmails.length + copies.bccEmails.length);
 
   useEffect(() => {
     if (!templates.length) {
@@ -118,7 +127,7 @@ function WorkspaceApp({
     if (!canStartMailSequence(deliveryRecipientCount(copyRecipients))) return;
     try {
       const result = await send({
-        recipients,
+        recipients: activeRecipients,
         dailyLimit: activeDailyLimit,
         ccEmails: copyRecipients.ccEmails,
         bccEmails: copyRecipients.bccEmails,
@@ -145,6 +154,7 @@ function WorkspaceApp({
         void queryClient.invalidateQueries({
           queryKey: ["gmail-reply-count", gmailAccount],
         });
+        void queryClient.invalidateQueries({ queryKey: ["gmail-replies", gmailAccount] });
       }
       if (isTauri()) {
         void queryClient.invalidateQueries({ queryKey: sentMailHistoryQueryKey });
@@ -206,45 +216,22 @@ function WorkspaceApp({
       <Sidebar
         activeSection={activeSection}
         connected={Boolean(smtpSettings)}
+        gmailAccount={gmailAccount}
+        gmailName={gmailName}
+        gmailPicture={gmailPicture}
         onNavigate={setActiveSection}
         onOpenSettings={() => {
           if (!sending) setSettingsOpen(true);
         }}
       />
       <div className="ml-[220px] min-h-screen min-w-0">
-        <header className="workspace-header sticky top-0 z-10 flex min-h-[64px] items-center justify-between border-b border-t border-slate-200/80 bg-white/90 px-5 backdrop-blur-xl sm:px-6">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Personal workspace</p>
-          <div className="flex items-center gap-2.5">
-            <div className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium sm:flex ${smtpSettings ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-              <span className={`size-1.5 rounded-full ${smtpSettings ? "bg-emerald-500" : "bg-slate-400"}`} />
-              {smtpSettings ? smtpSettings.fromEmail : "Mail not connected"}
-            </div>
-            {gmailAccount ? (
-              <>
-                <span className="hidden max-w-48 truncate text-xs text-slate-500 xl:block">
-                  Gmail · {gmailAccount}
-                </span>
-                <button
-                  aria-label="Sign out of Gmail"
-                  className="flex size-9 items-center justify-center rounded-full bg-violet-100 text-violet-700 hover:bg-violet-200"
-                  onClick={onSignOut}
-                  title="Sign out of Gmail"
-                  type="button"
-                >
-                  <LogOut size={15} />
-                </button>
-              </>
-            ) : isTauri() ? (
-              <button
-                className="rounded-full bg-violet-100 px-3 py-2 text-[11px] font-semibold text-violet-700 hover:bg-violet-200"
-                onClick={onConnectGmail}
-                type="button"
-              >
-                Connect Gmail
-              </button>
-            ) : null}
-          </div>
-        </header>
+        <WorkspaceHeader
+          canConnectGmail={isTauri()}
+          gmailAccount={gmailAccount}
+          onConnectGmail={onConnectGmail}
+          onSignOut={onSignOut}
+          smtpSettings={smtpSettings}
+        />
 
         <main className="mx-auto max-w-[1500px] px-4 py-5 pb-24 sm:px-6 lg:px-7">
           {activeSection !== "tasks" && activeSection !== "vault" && (
@@ -267,19 +254,25 @@ function WorkspaceApp({
           )}
 
           {activeSection === "dashboard" && (
-            <DashboardView
+            <DashboardContainer
               gmailAccount={gmailAccount}
               onCompose={() => setActiveSection("compose")}
               onReconnectGmail={onSignOut}
-              onRefreshReplies={() => void gmailReplies.refetch()}
+              onViewReplies={() => setActiveSection("follow-up")}
               onSentPeriodChange={setSentPeriod}
               onViewSent={() => setActiveSection("activity")}
               recentSent={sentMail}
-              replyCount={gmailAccount ? gmailReplies.data ?? 0 : null}
-              replyError={gmailReplies.error ? String(gmailReplies.error) : null}
-              repliesLoading={Boolean(gmailAccount && gmailReplies.isFetching)}
               sentCount={sentCount}
               sentPeriod={sentPeriod}
+            />
+          )}
+          {activeSection === "follow-up" && (
+            <RepliesContainer
+              gmailAccount={gmailAccount}
+              onConnect={onConnectGmail}
+              onFollowUp={followUp.begin}
+              onReconnect={onSignOut}
+              sentMail={sentMail}
             />
           )}
           {activeSection === "compose" && (
@@ -288,16 +281,16 @@ function WorkspaceApp({
               bcc={draftBcc}
               body={draftBody}
               cc={draftCc}
-              onOpenRecipientPicker={openPicker}
-              onRemoveRecipient={removeRecipient}
-              onGoToAudience={() => setActiveSection("audience")}
+              onOpenRecipientPicker={() => { followUp.clear(); openPicker(); }}
+              onRemoveRecipient={(id) => followUp.recipient ? followUp.clear() : removeRecipient(id)}
+              onGoToAudience={() => { followUp.clear(); setActiveSection("audience"); }}
               onGoToTemplates={() => setActiveSection("templates")}
               onRequestSend={requestSend}
               onSaveDraft={saveFromCompose}
               onStop={stopSending}
               queue={queue} signature={signature}
               attachments={selectedTemplate?.attachments ?? []}
-              recipients={recipients}
+              recipients={activeRecipients}
               setBcc={setDraftBcc}
               selectedTemplateId={selectedTemplateId}
               setCc={setDraftCc}
@@ -342,24 +335,25 @@ function WorkspaceApp({
         </main>
       </div>
 
-      <SettingsModal
-        currentSettings={smtpSettings}
-        onClose={() => setSettingsOpen(false)}
-        open={settingsOpen && !sending}
-      />
-      <RecipientPickerModal
-        audience={audience} disabled={sending} onClearSelection={clearSelection}
-        onClose={closePicker} onManageContacts={() => { closePicker(); setActiveSection("audience"); }}
-        onToggleRecipient={toggleRecipient} open={pickerOpen} selectedIds={selectedIds}
-      />
-      <ConfirmSendModal
+      <WorkspaceModals
+        audience={audience}
         bccCount={copyRecipients.bccEmails.length}
         ccCount={copyRecipients.ccEmails.length}
-        count={recipients.length}
+        confirmOpen={confirmOpen}
+        count={activeRecipients.length}
+        currentSettings={smtpSettings}
         mailQuota={mailQuota}
-        onClose={() => setConfirmOpen(false)}
+        onClearSelection={clearSelection}
+        onCloseConfirm={() => setConfirmOpen(false)}
+        onClosePicker={closePicker}
+        onCloseSettings={() => setSettingsOpen(false)}
         onConfirm={() => void beginSending()}
-        open={confirmOpen}
+        onManageContacts={() => { closePicker(); setActiveSection("audience"); }}
+        onToggleRecipient={toggleRecipient}
+        pickerOpen={pickerOpen}
+        selectedIds={selectedIds}
+        sending={sending}
+        settingsOpen={settingsOpen}
       />
     </div>
   );
@@ -392,6 +386,8 @@ export function App() {
   return (
     <WorkspaceApp
       gmailAccount={gmailAuth.account?.email}
+      gmailName={gmailAuth.account?.name}
+      gmailPicture={gmailAuth.account?.picture}
       onConnectGmail={() => setOfflineMode(false)}
       onSignOut={() => {
         void gmailAuth.signOut().catch((error: unknown) => toast.error(String(error)));

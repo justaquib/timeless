@@ -25,6 +25,7 @@ export function DashboardView({
   replyError,
   recentSent,
   onRefreshReplies,
+  onViewReplies,
   onReconnectGmail,
   onCompose,
   onViewSent,
@@ -38,6 +39,7 @@ export function DashboardView({
   replyError: string | null;
   recentSent: SentMailRecord[];
   onRefreshReplies: () => void;
+  onViewReplies: () => void;
   onReconnectGmail: () => void;
   onCompose: () => void;
   onViewSent: () => void;
@@ -95,9 +97,17 @@ export function DashboardView({
             <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
               <MailCheck size={18} />
             </div>
-            {gmailAccount && (
+            {gmailAccount && <div className="flex items-center gap-1">
               <button
-                aria-label="Refresh Gmail reply count"
+                aria-label="Open follow-up section"
+                className="rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                onClick={onViewReplies}
+                type="button"
+              >
+                Follow up
+              </button>
+              <button
+                aria-label="Refresh Gmail replies"
                 className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:animate-spin"
                 disabled={repliesLoading}
                 onClick={onRefreshReplies}
@@ -105,7 +115,7 @@ export function DashboardView({
               >
                 <RefreshCw size={15} />
               </button>
-            )}
+            </div>}
           </div>
           <p className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
             {repliesLoading ? "…" : replyCount ?? "—"}

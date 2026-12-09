@@ -3,6 +3,7 @@ export type Section =
   | "compose"
   | "templates"
   | "audience"
+  | "follow-up"
   | "activity"
   | "tasks"
   | "vault"
@@ -14,6 +15,7 @@ export const sectionDetails: Record<Section, { title: string; description: strin
   compose: { title: "Compose email", description: "Create a personal note for your client list." },
   templates: { title: "Email templates", description: "Write once, personalize every message." },
   audience: { title: "Your audience", description: "Manage the people you want to reach." },
+  "follow-up": { title: "Follow up", description: "Read today's replies and send a follow-up." },
   activity: { title: "Sent emails", description: "Keep track of each individual delivery." },
   tasks: { title: "Tasks", description: "Capture and complete the things on your list." },
   vault: { title: "Vault", description: "Keep private credentials and hidden items in one place." },

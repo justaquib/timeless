@@ -1,9 +1,11 @@
-import { Activity, ChevronDown, FileText, Gauge, Inbox, KeyRound, ListTodo, MoreHorizontal, Search, Send, Settings, SlidersHorizontal, Users } from "lucide-react";
+import { Activity, ChevronDown, FileText, Gauge, Inbox, KeyRound, ListTodo, MessageSquareReply, MoreHorizontal, Search, Send, Settings, SlidersHorizontal, Sparkles, Users } from "lucide-react";
 import type { Section } from "../domain/workspace";
 import { useMailerStore } from "../store/mailerStore";
+import appIcon from "../assets/timeless-logo.png";
 
 const navItems: { id: Section; label: string; icon: typeof Send }[] = [
   { id: "dashboard", label: "Dashboard", icon: Gauge },
+  { id: "follow-up", label: "Follow up", icon: MessageSquareReply },
   { id: "compose", label: "Compose", icon: Send },
   { id: "templates", label: "Templates", icon: FileText },
   { id: "audience", label: "Audience", icon: Users },
@@ -19,21 +21,34 @@ export function Sidebar({
   onNavigate,
   onOpenSettings,
   connected,
+  gmailAccount,
+  gmailName,
+  gmailPicture,
 }: {
   activeSection: Section;
   onNavigate: (section: Section) => void;
   onOpenSettings: () => void;
   connected: boolean;
+  gmailAccount?: string;
+  gmailName?: string | null;
+  gmailPicture?: string | null;
 }) {
   const recipients = useMailerStore((state) => state.recipients);
   const templates = useMailerStore((state) => state.templates);
   const sentMail = useMailerStore((state) => state.sentMail);
+  const accountName = gmailName?.trim() || gmailAccount || "Gmail not connected";
+  const accountInitials = accountName
+    .split("@", 1)[0]
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
   return (
     <aside className="fixed inset-y-0 left-0 z-20 flex w-[220px] flex-col overflow-y-auto border-r border-t border-slate-200 bg-white px-3.5 py-4">
       <div className="flex items-center gap-3 px-2">
-        <div className="flex size-9 items-center justify-center rounded-xl bg-black text-white shadow-sm">
-          <Send size={17} />
-        </div>
+        <img alt="" className="size-9 object-contain" src={appIcon} />
         <div className="min-w-0">
           <p className="text-sm font-bold tracking-tight text-slate-900">Timeless</p>
           <p className="whitespace-nowrap text-[9px] font-medium tracking-wide text-slate-400">PERSONAL WORKSPACE</p>
@@ -86,13 +101,15 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto">
-        {/* <div className="mb-3 rounded-xl border border-gray-200 bg-gray-100/70 p-3">
-          <div className="flex items-center gap-2 text-gray-900">
-            <Sparkles size={15} />
-            <span className="text-xs font-semibold">Make room for what matters</span>
+        <div className="mb-3 rounded-xl border border-slate-200 bg-linear-to-br from-violet-50/80 to-white p-3 shadow-sm">
+          <div className="mb-2 flex size-7 items-center justify-center rounded-lg bg-white text-indigo-600 shadow-sm">
+            <Sparkles size={14} />
           </div>
-          <p className="mt-1.5 text-[11px] leading-5 text-slate-500">Messages, contacts, and research in one calm workspace.</p>
-        </div> */} 
+          <p className="text-xs font-semibold text-slate-900">Keep conversations moving</p>
+          <p className="mt-1 text-[11px] leading-4 text-slate-500">
+            Compose, follow up, and manage your audience in one calm place.
+          </p>
+        </div>
         <div className="mt-6 border-t border-slate-100 pt-4">
           <div className="mb-3 flex items-center justify-between px-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Mail account</p>
@@ -109,10 +126,31 @@ export function Sidebar({
           </button>
         </div>
         <div className="flex items-center gap-3 border-t border-slate-100 px-2 pt-3">
-          <div className="flex size-9 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-700">JD</div>
+          <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-violet-100 text-xs font-bold text-violet-700">
+            <span>{accountInitials || "G"}</span>
+            {gmailPicture && (
+              <img
+                alt=""
+                className="absolute inset-0 size-full object-cover"
+                onError={(event) => {
+                  event.currentTarget.style.visibility = "hidden";
+                }}
+                referrerPolicy="no-referrer"
+                src={gmailPicture}
+              />
+            )}
+          </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-slate-800">Your workspace</p>
-            <p className="truncate text-[11px] text-slate-400">Private desktop app</p>
+            <p className="truncate text-xs font-semibold text-slate-800">{accountName}</p>
+            <p className="truncate text-[11px] text-slate-400">
+              {gmailAccount
+                ? gmailName
+                  ? gmailAccount
+                  : "Reconnect Gmail to load your profile"
+                : gmailName
+                  ? "Google account"
+                  : "Connect Gmail to see your profile"}
+            </p>
           </div>
           <MoreHorizontal size={17} className="text-slate-400" />
         </div>

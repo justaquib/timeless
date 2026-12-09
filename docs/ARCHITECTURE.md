@@ -67,12 +67,12 @@ Name and colocate a feature's container and view so their boundary is easy to fi
 - Browser preview cannot save credentials or send mail; those commands require the Tauri runtime.
 - Website scraping is available only in the Tauri runtime. Requests are restricted to public IP addresses, same-origin redirects, HTML responses, and 2 MB per page; the frontend crawls at most 20 same-origin pages and does not execute fetched scripts.
 - The SMTP password is only present in the settings form and Tauri IPC call while being saved/tested. Rust encrypts it with AES-256-GCM before storing it in the bundled SQLite database; the data key is a random file (`secret.key`, owner-only permissions) in the app data directory. This protects the database contents at rest but is not a substitute for full-disk encryption.
-- Google OAuth uses a public Desktop client and PKCE; an optional client secret is bundled with the desktop app when configured and cannot be kept confidential. The refresh token is encrypted with the same local AES-256-GCM scheme before storage. The Gmail API scope is read-only; reply tracking and optional sent-history recovery request message metadata only.
+- Google OAuth uses a public Desktop client and PKCE; an optional client secret is bundled with the desktop app when configured and cannot be kept confidential. The refresh token and Google profile name/photo are encrypted with the same local AES-256-GCM scheme before storage. The Gmail API scope is read-only; a separate Google profile scope supplies the account name and photo shown in the sidebar. Reply counts use message metadata, and the Follow up section fetches matching reply text only when opened without storing it. Optional sent-history recovery requests message metadata only.
 - Attachment files are stored locally under the app data directory, not in browser localStorage. Each message is limited to 10 files and 10 MB total.
 - Do not log, return, or persist the SMTP password in frontend storage.
 - Every send is user-confirmed. Failures are recorded per recipient, and stopping takes effect after the active send completes.
 - Provider-family limits are stored in the Tauri app data directory per SMTP account. They track Timeless recipient deliveries on this device only; Gmail and other providers may count recipients sent elsewhere. The local Gmail cap does not guarantee compliance with changing provider limits or inbox placement.
-- Zoho, Outlook.com, and Microsoft 365 use SMTP presets only. Google sign-in and read-only reply tracking are the only Gmail API operations; sending remains SMTP-based.
+- Zoho, Outlook.com, and Microsoft 365 use SMTP presets only. Google sign-in, profile lookup, and read-only reply lookup are the only Google account API operations; sending, including reply follow-ups, remains SMTP-based.
 
 ## Current persistence boundaries
 

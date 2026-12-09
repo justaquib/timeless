@@ -23,7 +23,7 @@ The application is a Tauri + React personal workspace with email outreach, provi
 - Sequential send queue with confirmation, progress, failure status, and stop-after-current behavior.
 - Durable sent-mail history in Tauri app data, migrated from existing webview history, plus a sent-mail view and dashboard count.
 - Optional Gmail Sent recovery for the last 30 days; it imports only message metadata for messages with Timeless-generated Message-IDs.
-- Gmail read-only reply count for inbox replies received today that reference Timeless-sent Message-IDs. Message bodies are not fetched or stored.
+- Gmail read-only inbox reply counts; the Follow up section fetches text for matching replies received today only when opened. Reply text is not stored, and follow-ups use the configured SMTP account.
 - Gmail sends use a local rolling 24-hour recipient cap (400 personal Gmail / 1,600 Workspace) and at least three seconds between messages. To, Cc, and Bcc recipients count toward the cap; failed attempts remain counted. The compose view shows a live countdown to the next recipient-slot expiry. The UI explains that external recipients also count toward Google's limits and inbox placement is not guaranteed.
 - Local persistence for contact and template data.
 - Tailwind-based responsive interface and Lucide icons.

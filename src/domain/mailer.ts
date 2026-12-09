@@ -92,6 +92,17 @@ export interface EmailCopyRecipients {
 
 export interface GmailAuthAccount {
   email: string;
+  name?: string | null;
+  picture?: string | null;
+}
+
+export interface GmailReply {
+  id: string;
+  fromName: string;
+  fromEmail: string;
+  subject: string;
+  body: string;
+  receivedAt: number;
 }
 
 export interface GmailOAuthCallback {
