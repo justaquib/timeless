@@ -4,6 +4,7 @@ import { DashboardView } from "./DashboardView";
 
 export function DashboardContainer({
   gmailAccount,
+  demoMode,
   sentCount,
   sentPeriod,
   recentSent,
@@ -14,6 +15,7 @@ export function DashboardContainer({
   onViewSent,
 }: {
   gmailAccount?: string;
+  demoMode: boolean;
   sentCount: number;
   sentPeriod: SentPeriod;
   recentSent: SentMailRecord[];
@@ -27,6 +29,7 @@ export function DashboardContainer({
   return (
     <DashboardView
       gmailAccount={gmailAccount}
+      demoMode={demoMode}
       onCompose={onCompose}
       onReconnectGmail={onReconnectGmail}
       onRefreshReplies={() => void repliesQuery.refetch()}

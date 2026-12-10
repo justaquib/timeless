@@ -1,5 +1,5 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -38,8 +38,11 @@ async function collectFiles(path) {
 
 const files = (await Promise.all(roots.map(collectFiles))).flat();
 const oversized = [];
+const binaryExtensions = new Set([".png", ".webm"]);
 
 for (const file of files) {
+  if (binaryExtensions.has(extname(file).toLowerCase())) continue;
+
   const content = await readFile(file, "utf8");
   const lines = content.split(/\r\n|\n|\r/);
   if (lines.at(-1) === "") lines.pop();

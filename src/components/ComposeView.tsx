@@ -1,8 +1,8 @@
-import { Clock3, FileText, LoaderCircle, Mail, Paperclip, Plus, Send, ShieldCheck, Users, X } from "lucide-react";
+import { FileText, Mail, Paperclip, Plus, ShieldCheck, Users, X } from "lucide-react";
 import { appendSignature, renderTokens } from "../domain/mailer";
 import type { MailSendQuota, MailAttachment, MailTemplate, PublicSmtpSettings, QueueItem, Recipient } from "../domain/mailer";
 import { mailProviderOptions } from "../domain/preferences";
-import { DeliveryIcon } from "./DeliveryIcon";
+import { ComposeDeliveryPanel } from "./ComposeDeliveryPanel";
 import { EmailSignatureToggle } from "./EmailSignatureToggle";
 
 function formatCountdown(seconds: number) {
@@ -16,6 +16,7 @@ function formatCountdown(seconds: number) {
 
 export function ComposeView({
   templates,
+  demoMode,
   selectedTemplateId,
   setSelectedTemplateId,
   subject,
@@ -43,6 +44,7 @@ export function ComposeView({
   onStop,
 }: {
   templates: MailTemplate[];
+  demoMode: boolean;
   selectedTemplateId: string;
   setSelectedTemplateId: (id: string) => void;
   subject: string;
@@ -75,8 +77,6 @@ export function ComposeView({
   onStop: () => void;
 }) {
   const previewRecipient = recipients[0];
-  const sentCount = queue.filter((item) => item.status === "sent").length;
-  const failedCount = queue.filter((item) => item.status === "failed").length;
   const renderedBody = renderTokens(body, previewRecipient);
   const previewBody = signature.included
     ? appendSignature(renderedBody, renderTokens(signature.text, previewRecipient))
@@ -302,57 +302,17 @@ export function ComposeView({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">Delivery queue</p>
-              <p className="mt-1 text-xs text-slate-500">Sent one at a time to each client</p>
-            </div>
-            {sending ? <LoaderCircle className="animate-spin text-black" size={18} /> : <Clock3 size={17} className="text-slate-400" />}
-          </div>
-          {queue.length > 0 && (
-            <>
-              <div className="mt-4">
-                <div className="mb-2 flex justify-between text-[11px] text-slate-500">
-                  <span>{sending ? "Sending…" : "Queue complete"}</span>
-                  <span>{sentCount + failedCount} / {queue.length}</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-gray-1000 transition-all" style={{ width: `${((sentCount + failedCount) / queue.length) * 100}%` }} />
-                </div>
-              </div>
-              <div className="mt-3 max-h-36 divide-y divide-slate-100 overflow-y-auto">
-                {queue.slice(0, 6).map((item) => (
-                  <div className="flex items-center gap-2.5 py-2" key={item.recipient.id}>
-                    <DeliveryIcon status={item.status} />
-                    <span className="min-w-0 flex-1 truncate text-xs text-slate-600">{item.recipient.name || item.recipient.email}</span>
-                    <span className={`text-[10px] font-medium ${item.status === "sent" ? "text-emerald-600" : item.status === "failed" ? "text-rose-600" : item.status === "sending" ? "text-black" : "text-slate-400"}`}>
-                      {item.status === "sending" ? "Sending" : item.status === "sent" ? "Sent" : item.status === "failed" ? "Failed" : "Queued"}
-                    </span>
-                  </div>
-                ))}
-                {queue.length > 6 && <p className="py-2 text-center text-[11px] text-slate-400">and {queue.length - 6} more</p>}
-              </div>
-            </>
-          )}
-          {!sending ? (
-            <button
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-gray-300 transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-              disabled={!recipients.length || !subject.trim() || !body.trim() || !templates.length}
-              onClick={onRequestSend}
-              type="button"
-            >
-              <Send size={16} /> Send to {recipients.length} {recipients.length === 1 ? "client" : "clients"}
-            </button>
-          ) : (
-            <button className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-600 hover:bg-rose-50" onClick={onStop} type="button">
-              <X size={16} /> Stop after current email
-            </button>
-          )}
-          {!smtpSettings && (
-            <p className="mt-3 text-center text-[11px] leading-5 text-amber-700">Connect an SMTP account before sending.</p>
-          )}
-        </section>
+        <ComposeDeliveryPanel
+          canSend={Boolean(recipients.length && subject.trim() && body.trim() && templates.length)}
+          demoMode={demoMode}
+          onRequestSend={onRequestSend}
+          onStop={onStop}
+          queue={queue}
+          recipients={recipients}
+          sending={sending}
+          smtpSettings={smtpSettings}
+          subject={subject}
+        />
         {mailQuota && (
           <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
             <div className="flex items-start justify-between gap-3">

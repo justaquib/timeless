@@ -32,6 +32,14 @@ The Web scraper section scans up to 20 pages linked from a public website URL fo
 - `cd src-tauri && cargo check` — check the desktop backend.
 - `cd src-tauri && cargo test` — run backend unit tests.
 
+### Demo preview
+
+Open the browser app with `?demo=1` to preview a simulated mail account and sample activity. The preview is clearly marked as demo data and can simulate a batch using one personalized template, but it never connects to a mail provider or delivers messages.
+
+[![Watch the Timeless demo](./docs/media/timeless-demo-cover.png)](./docs/media/timeless-demo.webm)
+
+[Open the 57-second demo video](./docs/media/timeless-demo.webm). The walkthrough includes the splash screen, light-mode workspace, and a multi-recipient personalized batch simulation. The account, contacts, and activity are sample data; no emails are sent.
+
 ## Build and download the desktop app
 
 From the project root, build the packaged app with:

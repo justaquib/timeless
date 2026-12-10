@@ -21,6 +21,8 @@ export function Sidebar({
   onNavigate,
   onOpenSettings,
   connected,
+  demoMode,
+  demoSentCount,
   gmailAccount,
   gmailName,
   gmailPicture,
@@ -29,6 +31,8 @@ export function Sidebar({
   onNavigate: (section: Section) => void;
   onOpenSettings: () => void;
   connected: boolean;
+  demoMode: boolean;
+  demoSentCount?: number;
   gmailAccount?: string;
   gmailName?: string | null;
   gmailPicture?: string | null;
@@ -36,7 +40,7 @@ export function Sidebar({
   const recipients = useMailerStore((state) => state.recipients);
   const templates = useMailerStore((state) => state.templates);
   const sentMail = useMailerStore((state) => state.sentMail);
-  const accountName = gmailName?.trim() || gmailAccount || "Gmail not connected";
+  const accountName = demoMode ? "Timeless Demo" : gmailName?.trim() || gmailAccount || "Gmail not connected";
   const accountInitials = accountName
     .split("@", 1)[0]
     .split(/[\s._-]+/)
@@ -45,6 +49,15 @@ export function Sidebar({
     .map((part) => part[0])
     .join("")
     .toUpperCase();
+  const accountDescription = demoMode
+    ? "Sample workspace · no live services"
+    : gmailAccount
+      ? gmailName
+        ? gmailAccount
+        : "Reconnect Gmail to load your profile"
+      : gmailName
+        ? "Google account"
+        : "Connect Gmail to see your profile";
   return (
     <aside className="fixed inset-y-0 left-0 z-20 flex w-[220px] flex-col overflow-y-auto border-r border-t border-slate-200 bg-white px-3.5 py-4">
       <div className="flex items-center gap-3 px-2">
@@ -81,7 +94,7 @@ export function Sidebar({
               : id === "templates"
                 ? templates.length
                 : id === "activity"
-                  ? sentMail.length
+                  ? demoSentCount ?? sentMail.length
                   : undefined;
           return (
             <button
@@ -113,17 +126,25 @@ export function Sidebar({
         <div className="mt-6 border-t border-slate-100 pt-4">
           <div className="mb-3 flex items-center justify-between px-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Mail account</p>
-            <span className={`size-2 rounded-full ${connected ? "bg-emerald-500" : "bg-slate-300"}`} />
+            <span className={`size-2 rounded-full ${demoMode ? "bg-amber-500" : connected ? "bg-emerald-500" : "bg-slate-300"}`} />
           </div>
-          <button
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-600 hover:bg-slate-50"
-            onClick={onOpenSettings}
-            type="button"
-          >
-            <Settings size={17} />
-            <span className="flex-1">Mail settings</span>
-            <span className="text-[10px] text-slate-400">{connected ? "Ready" : "Setup"}</span>
-          </button>
+          {demoMode ? (
+            <div className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-slate-600">
+              <Settings size={17} />
+              <span className="flex-1">Demo account</span>
+              <span className="text-[10px] text-amber-700">Simulated</span>
+            </div>
+          ) : (
+            <button
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-600 hover:bg-slate-50"
+              onClick={onOpenSettings}
+              type="button"
+            >
+              <Settings size={17} />
+              <span className="flex-1">Mail settings</span>
+              <span className="text-[10px] text-slate-400">{connected ? "Ready" : "Setup"}</span>
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-3 border-t border-slate-100 px-2 pt-3">
           <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-violet-100 text-xs font-bold text-violet-700">
@@ -142,15 +163,7 @@ export function Sidebar({
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-slate-800">{accountName}</p>
-            <p className="truncate text-[11px] text-slate-400">
-              {gmailAccount
-                ? gmailName
-                  ? gmailAccount
-                  : "Reconnect Gmail to load your profile"
-                : gmailName
-                  ? "Google account"
-                  : "Connect Gmail to see your profile"}
-            </p>
+            <p className="truncate text-[11px] text-slate-400">{accountDescription}</p>
           </div>
           <MoreHorizontal size={17} className="text-slate-400" />
         </div>

@@ -18,6 +18,7 @@ function formatTime(timestamp: number) {
 export function DashboardView({
   sentCount,
   sentPeriod,
+  demoMode,
   onSentPeriodChange,
   replyCount,
   gmailAccount,
@@ -33,6 +34,7 @@ export function DashboardView({
 }: {
   sentCount: number;
   sentPeriod: SentPeriod;
+  demoMode: boolean;
   onSentPeriodChange: (period: SentPeriod) => void;
   replyCount: number | null;
   gmailAccount?: string;
@@ -91,7 +93,9 @@ export function DashboardView({
           </div>
           <p className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">{sentCount}</p>
           <p className="mt-1 text-xs font-medium text-slate-600">Emails sent</p>
-          <p className="mt-1 text-xs text-slate-400">Successful sends from this device</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {demoMode ? "Sample activity · messages not delivered" : "Successful sends from this device"}
+          </p>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-4">
@@ -120,11 +124,15 @@ export function DashboardView({
             </div>}
           </div>
           <p className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">
-            {repliesLoading ? "…" : replyCount ?? "—"}
+            {repliesLoading ? "…" : demoMode ? "2" : replyCount ?? "—"}
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-600">Replies received today</p>
+          <p className="mt-1 text-xs font-medium text-slate-600">
+            {demoMode ? "Replies in sample data" : "Replies received today"}
+          </p>
           <p className="mt-1 text-xs text-slate-400">
-            {gmailAccount
+            {demoMode
+              ? "Simulated activity · no Gmail account linked"
+              : gmailAccount
               ? `Gmail inbox · replies to Timeless mail from ${gmailAccount}`
               : "Sign in with Gmail to count replies"}
           </p>

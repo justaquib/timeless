@@ -5,12 +5,14 @@ export function WorkspaceHeader({
   gmailAccount,
   smtpSettings,
   canConnectGmail,
+  demoMode,
   onSignOut,
   onConnectGmail,
 }: {
   gmailAccount?: string;
   smtpSettings?: PublicSmtpSettings | null;
   canConnectGmail: boolean;
+  demoMode: boolean;
   onSignOut: () => void;
   onConnectGmail: () => void;
 }) {
@@ -24,9 +26,14 @@ export function WorkspaceHeader({
     <header className="workspace-header sticky top-0 z-10 flex min-h-[64px] items-center justify-between border-b border-t border-slate-200/80 bg-white/90 px-5 backdrop-blur-xl sm:px-6">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Personal workspace</p>
       <div className="flex items-center gap-2.5">
-        <div className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium sm:flex ${smtpSettings ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-          <span className={`size-1.5 rounded-full ${smtpSettings ? "bg-emerald-500" : "bg-slate-400"}`} />
-          {smtpSettings ? (
+        <div className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium sm:flex ${demoMode ? "bg-amber-50 text-amber-800" : smtpSettings ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+          <span className={`size-1.5 rounded-full ${demoMode ? "bg-amber-500" : smtpSettings ? "bg-emerald-500" : "bg-slate-400"}`} />
+          {demoMode ? (
+            <>
+              <span>Demo connection · simulated</span>
+              <span>{smtpSettings?.fromEmail}</span>
+            </>
+          ) : smtpSettings ? (
             <>
               <span>Sending as</span>
               <span>{smtpSettings.fromEmail}</span>
