@@ -175,8 +175,10 @@ export function sendEmail({
   toName,
   ccEmails,
   bccEmails,
+  batchId,
   subject,
   body,
+  htmlBody,
   attachments,
   inReplyTo,
   references = [],
@@ -184,8 +186,10 @@ export function sendEmail({
   dailyLimit: number;
   toEmail: string;
   toName: string;
+  batchId: string;
   subject: string;
   body: string;
+  htmlBody?: string;
   attachments: MailAttachment[];
   inReplyTo?: string;
   references?: string[];
@@ -196,8 +200,10 @@ export function sendEmail({
     toName,
     ccEmails,
     bccEmails,
+    batchId,
     subject,
     body,
+    htmlBody: htmlBody ?? null,
     attachments,
     inReplyTo,
     references,

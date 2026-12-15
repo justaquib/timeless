@@ -93,6 +93,7 @@ export function useGmailAuth() {
         code_challenge: challenge,
         code_challenge_method: "S256",
         access_type: "offline",
+        include_granted_scopes: "true",
         prompt: "consent",
       }).toString();
       await openUrl(authorizationUrl);

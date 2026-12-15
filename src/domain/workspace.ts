@@ -17,7 +17,7 @@ export const sectionDetails: Record<Section, { title: string; description: strin
   audience: { title: "Your audience", description: "Manage the people you want to reach." },
   "follow-up": {
     title: "Follow up",
-    description: "Review new replies, manage pending follow-ups, and restore ignored conversations.",
+    description: "Review and reply to new conversations, manage pending follow-ups, and restore ignored conversations.",
   },
   activity: { title: "Sent emails", description: "Keep track of each individual delivery." },
   tasks: { title: "Tasks", description: "Capture and complete the things on your list." },

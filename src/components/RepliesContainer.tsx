@@ -2,13 +2,18 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { mailQuotaBlockReason } from "../domain/mailLimits";
-import { groupGmailFollowUps } from "../domain/gmailFollowUp";
+import {
+  groupGmailFollowUps,
+  groupGmailFollowUpsByBatch,
+} from "../domain/gmailFollowUp";
 import type { GmailFollowUpCategory } from "../domain/gmailFollowUp";
 import type {
   GmailReplyAttachment,
-  GmailReplyThread,
   GmailReplyFollowUpStatus,
+  GmailReplyThread,
   GmailThreadMessage,
+  MailTemplate,
+  SentMailRecord,
 } from "../domain/mailer";
 import {
   clearSavedGmailMail,
@@ -23,22 +28,26 @@ import { RepliesView } from "./RepliesView";
 
 export function RepliesContainer({
   gmailAccount,
+  sentMail,
   repliesQuery,
   onConnect,
   onReconnect,
 }: {
   gmailAccount?: string;
+  sentMail: SentMailRecord[];
   repliesQuery: ReturnType<typeof useGmailReplies>;
   onConnect: () => void;
   onReconnect: () => void;
 }) {
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const [templatesSidebarOpen, setTemplatesSidebarOpen] = useState(false);
   const threads = repliesQuery.data?.threads ?? [];
   const followUpStatuses = repliesQuery.data?.followUpStatuses ?? {};
   const followUps = groupGmailFollowUps(threads, followUpStatuses);
   const [category, setCategory] = useState<GmailFollowUpCategory>("new");
   const visibleThreads = followUps[category];
+  const visibleBatches = groupGmailFollowUpsByBatch(visibleThreads, sentMail);
   const selectedThread =
     visibleThreads.find((thread) => thread.id === selectedThreadId)
     ?? visibleThreads[0]
@@ -166,6 +175,10 @@ export function RepliesContainer({
     }
   };
 
+  const insertTemplate = (template: MailTemplate) => {
+    setReplyDraft(template.body);
+    setTemplatesSidebarOpen(false);
+  };
   return (
     <RepliesView
       connected={Boolean(gmailAccount)}
@@ -197,8 +210,12 @@ export function RepliesContainer({
       refreshing={repliesQuery.isFetching}
       smtpReady={Boolean(smtpSettings)}
       categories={followUps}
+      batches={visibleBatches}
       category={category}
       selectedThreadStatus={selectedThread ? followUpStatuses[selectedThread.id] : undefined}
+      templatesSidebarOpen={templatesSidebarOpen}
+      setTemplatesSidebarOpen={setTemplatesSidebarOpen}
+      onInsertTemplate={insertTemplate}
       onCategoryChange={(nextCategory) => {
         setCategory(nextCategory);
         setSelectedThreadId(null);

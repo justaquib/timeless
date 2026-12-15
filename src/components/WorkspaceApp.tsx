@@ -308,6 +308,7 @@ export function WorkspaceApp({
           {activeSection === "follow-up" && (
             <RepliesContainer
               gmailAccount={gmailAccount}
+              sentMail={sentMail}
               onConnect={onConnectGmail}
               onReconnect={onSignOut}
               repliesQuery={repliesQuery}

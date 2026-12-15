@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { MailAttachment, MailTemplate, Recipient, SentMailRecord } from "../domain/mailer";
+import type { MailAttachment, MailTemplate, Note, Recipient, SentMailRecord } from "../domain/mailer";
 
 interface MailerState {
   recipients: Recipient[];
   templates: MailTemplate[];
+  notes: Note[];
   sentMail: SentMailRecord[];
   addRecipients: (recipients: Recipient[]) => number;
   removeRecipient: (id: string) => void;
@@ -18,6 +19,10 @@ interface MailerState {
   ) => string;
   updateTemplate: (template: MailTemplate) => void;
   removeTemplate: (id: string) => void;
+  addNote: (note: Omit<Note, "id" | "updatedAt">) => string;
+  updateNote: (note: Note) => void;
+  removeNote: (id: string) => void;
+  copyNote: (id: string) => string;
 }
 
 const MAX_STORED_SENT_MAIL = 5_000;
@@ -77,6 +82,7 @@ export const useMailerStore = create<MailerState>()(
     (set, get) => ({
       recipients: [],
       templates: initialTemplates,
+      notes: [],
       sentMail: [],
       addRecipients: (incoming) => {
         const existing = get().recipients;
@@ -129,11 +135,43 @@ export const useMailerStore = create<MailerState>()(
         set((state) => ({
           templates: state.templates.filter((template) => template.id !== id),
         })),
+      addNote: (note) => {
+        const id = crypto.randomUUID();
+        set((state) => ({
+          notes: [
+            ...state.notes,
+            { ...note, id, updatedAt: Date.now() },
+          ],
+        }));
+        return id;
+      },
+      updateNote: (note) =>
+        set((state) => ({
+          notes: state.notes.map((current) =>
+            current.id === note.id ? { ...note, updatedAt: Date.now() } : current,
+          ),
+        })),
+      removeNote: (id) =>
+        set((state) => ({
+          notes: state.notes.filter((note) => note.id !== id),
+        })),
+      copyNote: (id) => {
+        const note = get().notes.find((note) => note.id === id);
+        if (!note) return "";
+        const newId = crypto.randomUUID();
+        set((state) => ({
+          notes: [
+            ...state.notes,
+            { ...note, id: newId, title: `${note.title} (copy)`, updatedAt: Date.now() },
+          ],
+        }));
+        return newId;
+      },
     }),
     {
       name: PERSISTENCE_KEY,
       storage,
-      partialize: ({ recipients, templates, sentMail }) => ({ recipients, templates, sentMail }),
+      partialize: ({ recipients, templates, notes, sentMail }) => ({ recipients, templates, notes, sentMail }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<MailerState>;
         return {

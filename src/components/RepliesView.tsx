@@ -4,9 +4,11 @@ import type {
   GmailReplyFollowUpStatus,
   GmailReplyThread,
   GmailThreadMessage,
+  MailTemplate,
 } from "../domain/mailer";
 import type {
   GmailFollowUpCategory,
+  GmailFollowUpBatch,
   GmailFollowUpGroups,
 } from "../domain/gmailFollowUp";
 import { GmailReplyThreadPanel } from "./GmailReplyThreadPanel";
@@ -18,6 +20,7 @@ function latestIncomingMessage(thread: GmailReplyThread) {
 
 export function RepliesView({
   threads,
+  batches,
   categories,
   category,
   selectedThreadStatus,
@@ -31,6 +34,9 @@ export function RepliesView({
   smtpReady,
   smtpFromEmail,
   signature,
+  templatesSidebarOpen,
+  setTemplatesSidebarOpen,
+  onInsertTemplate,
   onRefresh,
   onCategoryChange,
   onUpdateFollowUpStatus,
@@ -43,6 +49,7 @@ export function RepliesView({
   onDownloadAttachment,
 }: {
   threads: GmailReplyThread[];
+  batches: GmailFollowUpBatch[];
   categories: GmailFollowUpGroups;
   category: GmailFollowUpCategory;
   selectedThreadStatus?: GmailReplyFollowUpStatus;
@@ -61,6 +68,9 @@ export function RepliesView({
     automatic: boolean;
     onToggle: () => void;
   };
+  templatesSidebarOpen: boolean;
+  setTemplatesSidebarOpen: (open: boolean) => void;
+  onInsertTemplate: (template: MailTemplate) => void;
   onRefresh: () => void;
   onCategoryChange: (category: GmailFollowUpCategory) => void;
   onUpdateFollowUpStatus: (
@@ -159,38 +169,53 @@ export function RepliesView({
             </p>
           </nav>
           {threads.length ? (
-            <div className="grid min-h-[560px] md:grid-cols-[minmax(230px,0.75fr)_minmax(0,1.5fr)]">
-              <nav aria-label={`${category} follow-ups`} className="border-b border-slate-100 md:border-b-0 md:border-r">
-                {threads.map((thread) => {
-                  const latestReply = latestIncomingMessage(thread);
-                  const selected = selectedThread?.id === thread.id;
-                  return (
-                    <button
-                      aria-current={selected ? "true" : undefined}
-                      className={`w-full border-b border-slate-100 px-4 py-4 text-left transition hover:bg-slate-50 ${
-                        selected ? "bg-violet-50/70" : "bg-white"
-                      }`}
-                      key={thread.id}
-                      onClick={() => onSelectThread(thread.id)}
-                      type="button"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="truncate text-xs font-semibold text-slate-800">
-                          {latestReply?.fromName || latestReply?.fromEmail || thread.replyToEmail}
-                        </p>
-                        <time className="shrink-0 text-[10px] text-slate-400">
-                          {formatReceivedAt(thread.receivedAt)}
-                        </time>
-                      </div>
-                      <p className="mt-1 truncate text-xs font-medium text-slate-700">
-                        {thread.subject || "(no subject)"}
-                      </p>
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500">
-                        {latestReply?.body || "No readable text in this reply."}
-                      </p>
-                    </button>
-                  );
-                })}
+            <div className="grid min-h-[560px] md:h-[min(72vh,900px)] md:grid-cols-[minmax(230px,0.75fr)_minmax(0,1.5fr)]">
+              <nav
+                aria-label={`${category} follow-ups`}
+                className="min-h-0 overflow-y-auto border-b border-slate-100 md:border-b-0 md:border-r"
+              >
+                {batches.map((batch) => (
+                  <section key={batch.id}>
+                    <h3 className="sticky top-0 z-10 flex justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="min-w-0">
+                        {batch.batchId ? "Send batch" : "Individual send"} · {formatReceivedAt(batch.sentAt)}
+                      </span>
+                      <span className="shrink-0 normal-case tracking-normal">
+                        {batch.threads.length} conversation{batch.threads.length === 1 ? "" : "s"}
+                      </span>
+                    </h3>
+                    {batch.threads.map((thread) => {
+                      const latestReply = latestIncomingMessage(thread);
+                      const selected = selectedThread?.id === thread.id;
+                      return (
+                        <button
+                          aria-current={selected ? "true" : undefined}
+                          className={`w-full border-b border-slate-100 px-4 py-4 text-left transition hover:bg-slate-50 ${
+                            selected ? "bg-violet-50/70" : "bg-white"
+                          }`}
+                          key={thread.id}
+                          onClick={() => onSelectThread(thread.id)}
+                          type="button"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="truncate text-xs font-semibold text-slate-800">
+                              {latestReply?.fromName || latestReply?.fromEmail || thread.replyToEmail}
+                            </p>
+                            <time className="shrink-0 text-[10px] text-slate-400">
+                              {formatReceivedAt(thread.receivedAt)}
+                            </time>
+                          </div>
+                          <p className="mt-1 truncate text-xs font-medium text-slate-700">
+                            {thread.subject || "(no subject)"}
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500">
+                            {latestReply?.body || "No readable text in this reply."}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </section>
+                ))}
               </nav>
               {selectedThread ? (
                 <GmailReplyThreadPanel
@@ -205,6 +230,9 @@ export function RepliesView({
                   smtpReady={smtpReady}
                   status={selectedThreadStatus}
                   thread={selectedThread}
+                  templatesSidebarOpen={templatesSidebarOpen}
+                  setTemplatesSidebarOpen={setTemplatesSidebarOpen}
+                  onInsertTemplate={onInsertTemplate}
                 />
               ) : (
                 <div className="flex items-center justify-center p-8 text-center text-sm text-slate-500">

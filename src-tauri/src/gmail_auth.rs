@@ -12,6 +12,10 @@ use tauri::{AppHandle, Emitter};
 use crate::database::{delete_secret, read_secret, write_secret};
 use crate::gmail_auth_callback::parse_callback_request;
 
+#[path = "gmail_auth_errors.rs"]
+mod gmail_auth_errors;
+use gmail_auth_errors::{is_gmail_api_disabled_error, is_insufficient_scope_error};
+
 const GMAIL_SECRET_NAME: &str = "gmail-oauth";
 const CALLBACK_EVENT: &str = "gmail-oauth-callback";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
@@ -22,6 +26,8 @@ const CLIENT_SECRET_ERROR: &str = "Google requires a client secret for this OAut
 const GMAIL_API_DISABLED_ERROR: &str = "The Gmail API is disabled for this Google Cloud project. Enable Gmail API in the same project as your OAuth client, then wait a few minutes and retry: https://console.cloud.google.com/apis/library/gmail.googleapis.com";
 const GMAIL_REAUTH_REQUIRED_ERROR: &str =
     "Your Gmail authorization expired or was revoked. Reconnect Gmail to continue.";
+const GMAIL_SCOPE_REQUIRED_ERROR: &str =
+    "Your Gmail authorization is missing the required read-only access. Reconnect Gmail and approve the requested access.";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,30 +100,6 @@ fn is_expired_or_revoked_refresh_token(error: &str) -> bool {
     error == "invalid_grant"
 }
 
-fn is_gmail_api_disabled_error(body: &str) -> bool {
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
-        return false;
-    };
-    let Some(error) = value.get("error") else {
-        return false;
-    };
-    let reasons = error
-        .get("errors")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.get("reason").and_then(serde_json::Value::as_str));
-    let detail_reasons = error
-        .get("details")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.get("reason").and_then(serde_json::Value::as_str));
-    reasons
-        .chain(detail_reasons)
-        .any(|reason| matches!(reason, "accessNotConfigured" | "SERVICE_DISABLED"))
-}
-
 pub(crate) fn oauth_client() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(30))
@@ -133,6 +115,9 @@ pub(crate) fn response_json<T: for<'de> Deserialize<'de>>(response: Response) ->
     if !status.is_success() {
         if is_gmail_api_disabled_error(&body) {
             return Err(GMAIL_API_DISABLED_ERROR.into());
+        }
+        if is_insufficient_scope_error(&body) {
+            return Err(GMAIL_SCOPE_REQUIRED_ERROR.into());
         }
         let detail = match serde_json::from_str::<TokenError>(&body) {
             Ok(error) if is_client_id_error(&error.error) => return Err(CLIENT_ID_ERROR.into()),

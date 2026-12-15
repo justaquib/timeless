@@ -1,9 +1,10 @@
+import { useRef } from "react";
 import { FileText, Mail, Paperclip, Plus, ShieldCheck, Users, X } from "lucide-react";
 import { appendSignature, renderTokens } from "../domain/mailer";
 import type { MailSendQuota, MailAttachment, MailTemplate, PublicSmtpSettings, QueueItem, Recipient } from "../domain/mailer";
 import { mailProviderOptions } from "../domain/preferences";
 import { ComposeDeliveryPanel } from "./ComposeDeliveryPanel";
-import { EmailSignatureToggle } from "./EmailSignatureToggle";
+import { ComposeToolbar } from "./ComposeToolbar";
 
 function formatCountdown(seconds: number) {
   const hours = Math.floor(seconds / 3_600);
@@ -77,6 +78,7 @@ export function ComposeView({
   onStop: () => void;
 }) {
   const previewRecipient = recipients[0];
+  const messageRef = useRef<HTMLTextAreaElement>(null);
   const renderedBody = renderTokens(body, previewRecipient);
   const previewBody = signature.included
     ? appendSignature(renderedBody, renderTokens(signature.text, previewRecipient))
@@ -213,16 +215,16 @@ export function ComposeView({
             <label className="text-xs font-semibold text-slate-600" htmlFor="compose-message">
               Message
             </label>
-            <EmailSignatureToggle
-              automatic={signature.automatic}
-              disabled={sending}
-              included={signature.included}
-              onToggle={signature.onToggle}
-              text={signature.text}
-            />
           </div>
-          <textarea
+          <ComposeToolbar
+            textareaRef={messageRef}
+            value={body}
+            onChange={setBody}
+            disabled={sending}
+            signature={signature}
+          />          <textarea
             id="compose-message"
+            ref={messageRef}
             className="mt-2 min-h-52 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
             onChange={(event) => setBody(event.target.value)}
             placeholder="Write your email here..."

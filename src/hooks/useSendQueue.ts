@@ -11,6 +11,7 @@ interface SendQueueInput extends EmailCopyRecipients {
   dailyLimit: number;
   subject: string;
   body: string;
+  htmlBody?: string;
   attachments: MailAttachment[];
   fromEmail: string;
   inReplyTo?: string;
@@ -46,6 +47,7 @@ export function useSendQueue() {
     bccEmails,
     subject,
     body,
+    htmlBody,
     attachments,
     fromEmail,
     inReplyTo,
@@ -61,6 +63,7 @@ export function useSendQueue() {
     stopRequested.current = false;
     setSending(true);
     const batch = recipients.slice(0, 100);
+    const batchId = crypto.randomUUID();
     setQueue(batch.map((recipient) => ({ recipient, status: "queued" })));
     let sent = 0;
     let failed = 0;
@@ -90,6 +93,7 @@ export function useSendQueue() {
             toName: recipient.name,
             ccEmails,
             bccEmails,
+            batchId,
             subject: personalizedSubject,
             body: signatureIncluded
               ? appendSignature(
@@ -97,6 +101,15 @@ export function useSendQueue() {
                   renderTokens(emailSignature, recipient),
                 )
               : renderTokens(body, recipient),
+            htmlBody: htmlBody
+                ? signatureIncluded
+                  ? `${htmlBody}<br><br>${emailSignature
+                      .replaceAll("&", "&amp;")
+                      .replaceAll("<", "&lt;")
+                      .replaceAll(">", "&gt;")
+                      .replace(/\r?\n/g, "<br>")}`
+                  : htmlBody
+                : undefined,
             attachments,
             inReplyTo,
             references,
@@ -111,6 +124,7 @@ export function useSendQueue() {
           try {
             useMailerStore.getState().addSentMail({
               messageId: receipt.messageId,
+              batchId,
               fromEmail,
               recipientEmail: recipient.email,
               recipientName: recipient.name,

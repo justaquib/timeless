@@ -1,8 +1,10 @@
+import { useRef } from "react";
 import type { FormEvent } from "react";
 import {
   ArchiveRestore,
   Clock3,
   Download,
+  FileText,
   Send,
 } from "lucide-react";
 import type {
@@ -10,9 +12,11 @@ import type {
   GmailReplyFollowUpStatus,
   GmailReplyThread,
   GmailThreadMessage,
+  MailTemplate,
 } from "../domain/mailer";
-import { EmailSignatureToggle } from "./EmailSignatureToggle";
+import { ComposeToolbar } from "./ComposeToolbar";
 import { formatFileSize, formatReceivedAt } from "./replyFormatting";
+import { TemplatesAndNotesSidebar } from "./TemplatesAndNotesSidebar";
 
 export function GmailReplyThreadPanel({
   thread,
@@ -22,6 +26,9 @@ export function GmailReplyThreadPanel({
   smtpReady,
   smtpFromEmail,
   signature,
+  templatesSidebarOpen,
+  setTemplatesSidebarOpen,
+  onInsertTemplate,
   onDraftChange,
   onSendReply,
   onUpdateFollowUpStatus,
@@ -39,6 +46,9 @@ export function GmailReplyThreadPanel({
     automatic: boolean;
     onToggle: () => void;
   };
+  templatesSidebarOpen: boolean;
+  setTemplatesSidebarOpen: (open: boolean) => void;
+  onInsertTemplate: (template: MailTemplate) => void;
   onDraftChange: (body: string) => void;
   onSendReply: (thread: GmailReplyThread, body: string) => Promise<boolean>;
   onUpdateFollowUpStatus: (
@@ -52,7 +62,9 @@ export function GmailReplyThreadPanel({
   ) => void;
 }) {
   const latestMessage = thread.messages[thread.messages.length - 1];
+  const replyRef = useRef<HTMLTextAreaElement>(null);
   const needsReply = Boolean(latestMessage && !latestMessage.isFromUser);
+  const hasReceivedMessage = thread.messages.some((message) => !message.isFromUser);
   const submitReply = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft.trim() || replySending) return;
@@ -60,8 +72,8 @@ export function GmailReplyThreadPanel({
   };
 
   return (
-    <div className="flex min-h-[560px] min-w-0 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+    <div className="flex min-h-[560px] min-w-0 flex-col md:min-h-0">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-slate-900">
             {thread.subject || "(no subject)"}
@@ -110,11 +122,11 @@ export function GmailReplyThreadPanel({
       </header>
       <div
         aria-live="polite"
-        className="flex-1 space-y-4 overflow-y-auto bg-slate-50/60 p-4 sm:p-5"
+        className="min-h-0 max-h-[60vh] flex-1 space-y-4 overflow-y-auto bg-slate-50/60 p-4 sm:p-5 md:max-h-none"
       >
         {thread.messages.map((message) => (
           <article
-            className={`max-w-[92%] rounded-2xl p-4 shadow-sm ${
+            className={`min-w-0 max-w-[92%] rounded-2xl p-4 shadow-sm ${
               message.isFromUser
                 ? "ml-auto bg-violet-100/80"
                 : "border border-slate-200 bg-white"
@@ -157,27 +169,39 @@ export function GmailReplyThreadPanel({
           </article>
         ))}
       </div>
-      {needsReply && (
+      {hasReceivedMessage && (
         <form
-          className="border-t border-slate-100 p-4 sm:p-5"
+          className="shrink-0 border-t border-slate-100 p-4 sm:p-5"
           onSubmit={(event) => void submitReply(event)}
         >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold text-slate-700" htmlFor="thread-reply">
               Reply to {thread.replyToName || thread.replyToEmail}
             </label>
-            <EmailSignatureToggle
-              automatic={signature.automatic}
-              disabled={replySending}
-              included={signature.included}
-              onToggle={signature.onToggle}
-              text={signature.text}
-            />
+            <div className="flex flex-col items-center gap-2">
+              <button
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-medium text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={replySending}
+                onClick={() => setTemplatesSidebarOpen(true)}
+                type="button"
+              >
+                <FileText size={14} className="text-slate-400" />
+                Templates
+              </button>
+            </div>
           </div>
+          <ComposeToolbar
+            textareaRef={replyRef}
+            value={draft}
+            onChange={onDraftChange}
+            disabled={replySending}
+            signature={signature}
+          />
           <textarea
             className="min-h-28 w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 text-slate-700 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
             disabled={replySending}
             id="thread-reply"
+            ref={replyRef}
             onChange={(event) => onDraftChange(event.target.value)}
             placeholder="Write your reply…"
             value={draft}
@@ -199,6 +223,11 @@ export function GmailReplyThreadPanel({
           </div>
         </form>
       )}
+      <TemplatesAndNotesSidebar
+        open={templatesSidebarOpen}
+        onClose={() => setTemplatesSidebarOpen(false)}
+        onInsertTemplate={onInsertTemplate}
+      />
     </div>
   );
 }

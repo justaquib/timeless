@@ -16,6 +16,8 @@ Google sign-in is optional. Timeless uses a PKCE authorization flow in the syste
 
 Successful sent receipts (up to 5,000) are stored locally in a bundled SQLite database under the app data directory. Templates, contacts, preferences, tasks, and saved website searches are stored there too; existing webview storage and the previous JSON sent-mail history are imported on first load. The dashboard sent count can be filtered by today, this week (Monday-start), this month, or this year using the computer's local calendar.
 
+Follow up groups conversations by the original send batch when available; older sent records without batch metadata appear as individual sends. Long conversations scroll within the thread panel.
+
 ## Preferences
 
 The Preferences page stores your appearance, splash-screen intro music setting, and separate rolling 24-hour recipient limits for Gmail, Zoho, Outlook.com, Microsoft 365, and custom SMTP. Each To/Cc/Bcc delivery counts toward the selected provider family limit; Gmail's existing 400-recipient personal or 1,600-recipient Workspace safety ceiling still applies. Limits persist in local preferences and are enforced by the desktop backend.

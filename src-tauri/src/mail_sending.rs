@@ -70,10 +70,12 @@ pub(super) fn send_email(
     to_name: String,
     cc_emails: Vec<String>,
     bcc_emails: Vec<String>,
+    batch_id: String,
     in_reply_to: Option<String>,
     references: Vec<String>,
     subject: String,
     body: String,
+    html_body: Option<String>,
     attachments: Vec<MailAttachment>,
 ) -> Result<MailSendReceipt, String> {
     if attachments.len() > MAX_ATTACHMENTS {
@@ -107,7 +109,18 @@ pub(super) fn send_email(
     let cc = parse_copy_mailboxes(cc_emails, "Cc")?;
     let bcc = parse_copy_mailboxes(bcc_emails, "Bcc")?;
     let recipient_count = 1 + cc.len() + bcc.len();
-    let mut message = MultiPart::mixed().singlepart(SinglePart::plain(body));
+    let body_parts = if let Some(html_body) = html_body {
+        MultiPart::alternative()
+            .singlepart(SinglePart::plain(body))
+            .singlepart(
+                SinglePart::builder()
+                    .header(ContentType::TEXT_HTML)
+                    .body(html_body),
+            )
+    } else {
+        MultiPart::alternative().singlepart(SinglePart::plain(body))
+    };
+    let mut message = MultiPart::mixed().multipart(body_parts);
     let mut total_size = 0usize;
     for attachment in attachments {
         validate_attachment_id(&attachment.id)?;
@@ -179,6 +192,7 @@ pub(super) fn send_email(
             "recipientName": history_recipient_name,
             "subject": history_subject,
             "sentAt": sent_at.saturating_mul(1_000),
+            "batchId": batch_id,
         })],
     )
     .err();

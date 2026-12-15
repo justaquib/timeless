@@ -33,6 +33,13 @@ export interface MailAttachment {
   size: number;
 }
 
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  updatedAt: number;
+}
+
 export interface PublicSmtpSettings {
   host: string;
   port: number;
@@ -56,6 +63,7 @@ export interface MailSendQuota {
 
 export interface SentMailRecord {
   messageId: string;
+  batchId?: string;
   fromEmail: string;
   recipientEmail: string;
   recipientName: string;
@@ -126,6 +134,11 @@ export interface GmailReplyThread {
   replyToEmail: string;
   replyToMessageId: string | null;
   references: string[];
+}
+
+export interface GmailReplyDraft {
+  html: string;
+  text: string;
 }
 
 export interface GmailReplyFetchResult {

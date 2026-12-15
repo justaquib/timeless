@@ -2,7 +2,7 @@ use crate::gmail_auth_callback::{decode_query_component, parse_callback_request}
 
 use super::{
     GoogleAccountProfile, StoredGmailCredentials, is_client_id_error,
-    is_expired_or_revoked_refresh_token, is_gmail_api_disabled_error,
+    is_expired_or_revoked_refresh_token, is_gmail_api_disabled_error, is_insufficient_scope_error,
     is_missing_client_secret_error,
 };
 
@@ -34,6 +34,16 @@ fn disabled_gmail_api_errors_are_recognized_from_google_error_reasons() {
         r#"{"error":{"errors":[{"reason":"invalid_grant"}]}}"#
     ));
     assert!(!is_gmail_api_disabled_error("not json"));
+}
+
+#[test]
+fn insufficient_scope_errors_are_recognized_for_reauthorization() {
+    assert!(is_insufficient_scope_error(
+        r#"{"error":{"details":[{"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}"#
+    ));
+    assert!(!is_insufficient_scope_error(
+        r#"{"error":{"errors":[{"reason":"SERVICE_DISABLED"}]}}"#
+    ));
 }
 
 #[test]
