@@ -1,10 +1,21 @@
 import { useRef } from "react";
-import { FileText, Mail, Paperclip, Plus, ShieldCheck, Users, X } from "lucide-react";
+import {
+  FileText,
+  Mail,
+  Paperclip,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
 import { appendSignature, renderTokens } from "../domain/mailer";
 import type { MailSendQuota, MailAttachment, MailTemplate, PublicSmtpSettings, QueueItem, Recipient } from "../domain/mailer";
+import type { ScheduledJob } from "../domain/scheduler";
 import { mailProviderOptions } from "../domain/preferences";
 import { ComposeDeliveryPanel } from "./ComposeDeliveryPanel";
 import { ComposeToolbar } from "./ComposeToolbar";
+import { useRichTextPaste } from "../hooks/useRichTextPaste";
 
 function formatCountdown(seconds: number) {
   const hours = Math.floor(seconds / 3_600);
@@ -36,6 +47,7 @@ export function ComposeView({
   onSaveDraft,
   onGoToTemplates,
   onGoToAudience,
+  onOpenAiCustomize,
   smtpSettings,
   mailQuota,
   attachments,
@@ -43,6 +55,10 @@ export function ComposeView({
   sending,
   onRequestSend,
   onStop,
+  onSchedule,
+  schedulerEnabled,
+  scheduledJobs,
+  onCancelSchedule,
 }: {
   templates: MailTemplate[];
   demoMode: boolean;
@@ -69,6 +85,7 @@ export function ComposeView({
   onSaveDraft: () => void;
   onGoToTemplates: () => void;
   onGoToAudience: () => void;
+  onOpenAiCustomize: () => void;
   smtpSettings?: PublicSmtpSettings | null;
   mailQuota?: MailSendQuota | null;
   attachments: MailAttachment[];
@@ -76,16 +93,20 @@ export function ComposeView({
   sending: boolean;
   onRequestSend: () => void;
   onStop: () => void;
+  onSchedule: () => void;
+  schedulerEnabled: boolean;
+  scheduledJobs: ScheduledJob[];
+  onCancelSchedule: (id: string) => void;
 }) {
   const previewRecipient = recipients[0];
+  const handlePaste = useRichTextPaste(body, setBody);
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const renderedBody = renderTokens(body, previewRecipient);
   const previewBody = signature.included
     ? appendSignature(renderedBody, renderTokens(signature.text, previewRecipient))
     : renderedBody;
   const previewSubject = renderTokens(subject, previewRecipient);
-  const providerLabel =
-    mailProviderOptions.find((option) => option.id === mailQuota?.providerFamily)?.label ?? "Mail";
+  const providerLabel = mailProviderOptions.find((option) => option.id === mailQuota?.providerFamily)?.label ?? "Mail";
 
   return (
     <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(310px,0.8fr)]">
@@ -162,9 +183,20 @@ export function ComposeView({
               <p className="text-sm font-semibold text-slate-900">Email content</p>
               <p className="mt-1 text-xs text-slate-500">Personalize each message with contact fields.</p>
             </div>
-            <button className="inline-flex items-center gap-1.5 text-xs font-semibold text-black hover:text-gray-900" onClick={onGoToTemplates} type="button">
-              <FileText size={14} /> Manage templates
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={sending}
+                onClick={onOpenAiCustomize}
+                type="button"
+              >
+                <Sparkles size={14} />
+                Customize with AI
+              </button>
+              <button className="inline-flex items-center gap-1.5 text-xs font-semibold text-black hover:text-gray-900" onClick={onGoToTemplates} type="button">
+                <FileText size={14} /> Manage templates
+              </button>
+            </div>
           </div>
           <label className="mt-5 block text-xs font-semibold text-slate-600">
             Start with a template
@@ -174,6 +206,7 @@ export function ComposeView({
               value={selectedTemplateId}
             >
               {templates.length === 0 && <option value="">No templates yet</option>}
+              {templates.length > 0 && <option value="">No template selected</option>}
               {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
             </select>
           </label>
@@ -222,11 +255,13 @@ export function ComposeView({
             onChange={setBody}
             disabled={sending}
             signature={signature}
-          />          <textarea
+          />
+          <textarea
             id="compose-message"
             ref={messageRef}
             className="mt-2 min-h-52 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
             onChange={(event) => setBody(event.target.value)}
+            onPaste={handlePaste}
             placeholder="Write your email here..."
             value={body}
           />
@@ -305,10 +340,17 @@ export function ComposeView({
         </section>
 
         <ComposeDeliveryPanel
+          canSchedule={
+            schedulerEnabled && Boolean(recipients.length && subject.trim() && body.trim())
+          }
           canSend={Boolean(recipients.length && subject.trim() && body.trim() && templates.length)}
           demoMode={demoMode}
           onRequestSend={onRequestSend}
           onStop={onStop}
+          onSchedule={onSchedule}
+          schedulerEnabled={schedulerEnabled}
+          scheduledJobs={scheduledJobs}
+          onCancelSchedule={onCancelSchedule}
           queue={queue}
           recipients={recipients}
           sending={sending}

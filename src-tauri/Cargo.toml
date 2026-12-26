@@ -31,6 +31,7 @@ rand = "0.8"
 base64 = "0.22"
 tauri-plugin-dialog = "2"
 zeroize = "1"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

@@ -1,4 +1,4 @@
-import { Mail, MessageSquareReply, RefreshCw, Trash2 } from "lucide-react";
+import { Delete, ExternalLink, Mail, MessageSquareReply, RefreshCw } from "lucide-react";
 import type {
   GmailReplyAttachment,
   GmailReplyFollowUpStatus,
@@ -12,6 +12,7 @@ import type {
   GmailFollowUpGroups,
 } from "../domain/gmailFollowUp";
 import { GmailReplyThreadPanel } from "./GmailReplyThreadPanel";
+import { ThreadViewModal } from "./ThreadViewModal";
 import { formatReceivedAt } from "./replyFormatting";
 
 function latestIncomingMessage(thread: GmailReplyThread) {
@@ -26,7 +27,6 @@ export function RepliesView({
   selectedThreadStatus,
   selectedThread,
   loading,
-  refreshing,
   error,
   connected,
   draft,
@@ -37,16 +37,21 @@ export function RepliesView({
   templatesSidebarOpen,
   setTemplatesSidebarOpen,
   onInsertTemplate,
-  onRefresh,
   onCategoryChange,
+  onRefresh,
+  refreshing,
   onUpdateFollowUpStatus,
-  onClearSavedMail,
   onConnect,
   onReconnect,
   onSelectThread,
   onDraftChange,
   onSendReply,
   onDownloadAttachment,
+  threadViewModalOpen,
+  setThreadViewModalOpen,
+  expandedThread,
+  setExpandedThread,
+  deleteThread,
 }: {
   threads: GmailReplyThread[];
   batches: GmailFollowUpBatch[];
@@ -55,7 +60,6 @@ export function RepliesView({
   selectedThreadStatus?: GmailReplyFollowUpStatus;
   selectedThread: GmailReplyThread | null;
   loading: boolean;
-  refreshing: boolean;
   error: string | null;
   connected: boolean;
   draft: string;
@@ -71,13 +75,11 @@ export function RepliesView({
   templatesSidebarOpen: boolean;
   setTemplatesSidebarOpen: (open: boolean) => void;
   onInsertTemplate: (template: MailTemplate) => void;
-  onRefresh: () => void;
   onCategoryChange: (category: GmailFollowUpCategory) => void;
   onUpdateFollowUpStatus: (
     threadId: string,
     status: GmailReplyFollowUpStatus | null,
   ) => void;
-  onClearSavedMail: () => void;
   onConnect: () => void;
   onReconnect: () => void;
   onSelectThread: (threadId: string) => void;
@@ -88,31 +90,16 @@ export function RepliesView({
     message: GmailThreadMessage,
     attachment: GmailReplyAttachment,
   ) => void;
+  threadViewModalOpen: boolean;
+  setThreadViewModalOpen: (open: boolean) => void;
+  expandedThread: GmailReplyThread | null;
+  setExpandedThread: (thread: GmailReplyThread | null) => void;
+  deleteThread: (threadId: string) => Promise<void>;
+  refreshing: boolean;
+  onRefresh: () => void;
 }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {connected && (
-        <header className="flex justify-end gap-1 border-b border-slate-100 px-5 py-3">
-          <button
-            aria-label="Clear saved Gmail mail"
-            className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-            onClick={onClearSavedMail}
-            title="Clear locally saved Gmail conversations and attachments"
-            type="button"
-          >
-            <Trash2 size={15} />
-          </button>
-          <button
-            aria-label="Refresh Gmail replies"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-            disabled={refreshing}
-            onClick={onRefresh}
-            type="button"
-          >
-            <RefreshCw className={refreshing ? "animate-spin" : ""} size={15} />
-          </button>
-        </header>
-      )}
       {error && (
         <div className="border-b border-rose-100 bg-rose-50 px-5 py-3">
           <p className="text-xs text-rose-700">{error}</p>
@@ -164,8 +151,17 @@ export function RepliesView({
                 {label} <span className="ml-1 opacity-70">{categories[id].length}</span>
               </button>
             ))}
-            <p className="ml-auto self-center text-[11px] text-slate-400">
+            <p className="ml-auto self-center flex items-center gap-2 text-[11px] text-slate-400">
               Conversations are saved encrypted on this device.
+              <button
+                aria-label="Refresh Gmail replies"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={refreshing}
+                onClick={onRefresh}
+                type="button"
+              >
+                <RefreshCw className={refreshing ? "animate-spin" : ""} size={13} />
+              </button>
             </p>
           </nav>
           {threads.length ? (
@@ -198,12 +194,52 @@ export function RepliesView({
                           type="button"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="truncate text-xs font-semibold text-slate-800">
-                              {latestReply?.fromName || latestReply?.fromEmail || thread.replyToEmail}
-                            </p>
-                            <time className="shrink-0 text-[10px] text-slate-400">
-                              {formatReceivedAt(thread.receivedAt)}
-                            </time>
+                            <div>
+                              <p className="truncate text-xs font-semibold text-slate-800">
+                                {latestReply?.fromName || latestReply?.fromEmail || thread.replyToEmail}
+                              </p>
+                              <time className="shrink-0 text-[10px] text-slate-400">
+                                {formatReceivedAt(thread.receivedAt)}
+                              </time>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                aria-label={`Expand ${thread.subject}`}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setExpandedThread(thread);
+                                  setThreadViewModalOpen(true);
+                                }}
+                                type="button"
+                              >
+                                <ExternalLink size={14} />
+                              </button>
+                              <button
+                                aria-label={`Expand and reply to ${thread.subject}`}
+                                className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-black"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onDraftChange("");
+                                  setExpandedThread(thread);
+                                  setThreadViewModalOpen(true);
+                                }}
+                                type="button"
+                              >
+                                <MessageSquareReply size={14} />
+                              </button>
+                              <button
+                                aria-label={`Delete ${thread.subject}`}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  deleteThread(thread.id);
+                                }}
+                                type="button"
+                              >
+                                <Delete size={14} />
+                              </button>
+                            </div>
                           </div>
                           <p className="mt-1 truncate text-xs font-medium text-slate-700">
                             {thread.subject || "(no subject)"}
@@ -275,6 +311,25 @@ export function RepliesView({
           )}
         </>
       )}
+      <ThreadViewModal
+        open={threadViewModalOpen}
+        onClose={() => {
+          setThreadViewModalOpen(false);
+          setExpandedThread(null);
+        }}
+        thread={expandedThread}
+        draft={draft}
+        replySending={replySending}
+        smtpReady={smtpReady}
+        smtpFromEmail={smtpFromEmail}
+        signature={signature}
+        templatesSidebarOpen={templatesSidebarOpen}
+        setTemplatesSidebarOpen={setTemplatesSidebarOpen}
+        onInsertTemplate={onInsertTemplate}
+        onDraftChange={onDraftChange}
+        onSendReply={onSendReply}
+        onDownloadAttachment={onDownloadAttachment}
+      />
     </section>
   );
 }

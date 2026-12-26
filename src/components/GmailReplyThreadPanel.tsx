@@ -4,7 +4,6 @@ import {
   ArchiveRestore,
   Clock3,
   Download,
-  FileText,
   Send,
 } from "lucide-react";
 import type {
@@ -15,6 +14,7 @@ import type {
   MailTemplate,
 } from "../domain/mailer";
 import { ComposeToolbar } from "./ComposeToolbar";
+import { useRichTextPaste } from "../hooks/useRichTextPaste";
 import { formatFileSize, formatReceivedAt } from "./replyFormatting";
 import { TemplatesAndNotesSidebar } from "./TemplatesAndNotesSidebar";
 
@@ -62,6 +62,7 @@ export function GmailReplyThreadPanel({
   ) => void;
 }) {
   const latestMessage = thread.messages[thread.messages.length - 1];
+  const handlePaste = useRichTextPaste(draft, onDraftChange);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const needsReply = Boolean(latestMessage && !latestMessage.isFromUser);
   const hasReceivedMessage = thread.messages.some((message) => !message.isFromUser);
@@ -174,28 +175,13 @@ export function GmailReplyThreadPanel({
           className="shrink-0 border-t border-slate-100 p-4 sm:p-5"
           onSubmit={(event) => void submitReply(event)}
         >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-semibold text-slate-700" htmlFor="thread-reply">
-              Reply to {thread.replyToName || thread.replyToEmail}
-            </label>
-            <div className="flex flex-col items-center gap-2">
-              <button
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-medium text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={replySending}
-                onClick={() => setTemplatesSidebarOpen(true)}
-                type="button"
-              >
-                <FileText size={14} className="text-slate-400" />
-                Templates
-              </button>
-            </div>
-          </div>
           <ComposeToolbar
             textareaRef={replyRef}
             value={draft}
             onChange={onDraftChange}
             disabled={replySending}
             signature={signature}
+            onOpenTemplates={() => setTemplatesSidebarOpen(true)}
           />
           <textarea
             className="min-h-28 w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 text-slate-700 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
@@ -203,6 +189,7 @@ export function GmailReplyThreadPanel({
             id="thread-reply"
             ref={replyRef}
             onChange={(event) => onDraftChange(event.target.value)}
+            onPaste={handlePaste}
             placeholder="Write your reply…"
             value={draft}
           />

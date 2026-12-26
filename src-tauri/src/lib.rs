@@ -15,6 +15,7 @@ use tauri::{AppHandle, Manager};
 
 mod crypto;
 mod database;
+mod ai;
 mod gmail;
 mod gmail_auth;
 mod gmail_auth_callback;
@@ -22,6 +23,8 @@ mod gmail_reply_archive;
 mod gmail_replies;
 mod mail_limits;
 mod mail_sending;
+mod scheduler;
+mod scheduler_ws;
 mod vault;
 mod web_scraping;
 
@@ -120,6 +123,46 @@ fn stored_settings(app: &AppHandle) -> Result<SmtpSettings, String> {
             .map_err(|error| format!("Stored SMTP settings are invalid: {error}")),
         None => Err("SMTP is not configured yet.".to_string()),
     }
+}
+
+pub(crate) struct SchedulerSmtp {
+    pub host: String,
+    pub port: u16,
+    pub security: String,
+    pub username: String,
+    pub password: String,
+    pub from_name: String,
+    pub from_email: String,
+}
+
+pub(crate) fn load_scheduler_smtp(app: &AppHandle) -> Result<SchedulerSmtp, String> {
+    let settings = stored_settings(app)?;
+    Ok(SchedulerSmtp {
+        host: settings.host,
+        port: settings.port,
+        security: settings.security,
+        username: settings.username,
+        password: settings.password,
+        from_name: settings.from_name,
+        from_email: settings.from_email,
+    })
+}
+
+pub(crate) fn read_scheduler_attachment(
+    app: &AppHandle,
+    id: &str,
+    expected_size: u64,
+) -> Result<Vec<u8>, String> {
+    validate_attachment_id(id)?;
+    if expected_size == 0 || expected_size > MAX_ATTACHMENT_BYTES as u64 {
+        return Err("Attachment must be between 1 byte and 10 MB.".into());
+    }
+    let path = attachment_directory(app)?.join(id);
+    let bytes = fs::read(&path).map_err(|_| "Could not read an attachment.".to_string())?;
+    if bytes.len() as u64 != expected_size {
+        return Err("One of the attachments changed. Select it again and try scheduling.".into());
+    }
+    Ok(bytes)
 }
 
 fn build_transport(settings: &SmtpSettings) -> Result<SmtpTransport, String> {
@@ -263,6 +306,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(vault::VaultKey::default())
+        .manage(scheduler::SchedulerState::default())
+        .setup(|app| {
+            if let Ok(settings) = scheduler::load_settings(app.handle()) {
+                let state = app.state::<scheduler::SchedulerState>();
+                scheduler_ws::spawn_subscriber(app.handle().clone(), settings, &state);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             database::load_workspace_state,
             database::save_workspace_state,
@@ -291,6 +342,9 @@ pub fn run() {
             vault::unhide_vault_item,
             get_smtp_settings,
             get_mail_send_quota,
+            ai::customize::get_ai_settings,
+            ai::customize::save_ai_settings,
+            ai::customize::customize_mail_body,
             gmail_auth::get_gmail_auth_account,
             gmail_auth::start_gmail_oauth,
             gmail_auth::exchange_gmail_oauth_code,
@@ -306,12 +360,18 @@ pub fn run() {
             test_smtp_connection,
             save_template_attachment,
             delete_template_attachment,
-            mail_sending::send_email
+            mail_sending::send_email,
+            scheduler::scheduler_cancel,
+            scheduler::scheduler_configure,
+            scheduler::scheduler_schedule,
+            scheduler::scheduler_status,
+            scheduler::scheduler_statuses,
+            scheduler::scheduler_config,
+            scheduler::scheduler_configured,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
-
 #[cfg(test)]
 mod tests {
     use super::{

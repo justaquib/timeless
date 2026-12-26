@@ -142,6 +142,16 @@ export function clearSavedGmailMail(accountEmail: string) {
   return invoke<void>("clear_saved_gmail_mail", { accountEmail });
 }
 
+export function deleteGmailReplyThread({
+  accountEmail,
+  threadId,
+}: {
+  accountEmail: string;
+  threadId: string;
+}) {
+  return invoke<void>("delete_gmail_reply_thread", { accountEmail, threadId });
+}
+
 export function getGmailReplyCount({
   clientId,
   clientSecret,

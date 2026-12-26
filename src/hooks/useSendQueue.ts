@@ -104,9 +104,9 @@ export function useSendQueue() {
             htmlBody: htmlBody
                 ? signatureIncluded
                   ? `${htmlBody}<br><br>${emailSignature
-                      .replaceAll("&", "&amp;")
-                      .replaceAll("<", "&lt;")
-                      .replaceAll(">", "&gt;")
+                      .replace(/&/g, "&amp;")
+                      .replace(/</g, "&lt;")
+                      .replace(/>/g, "&gt;")
                       .replace(/\r?\n/g, "<br>")}`
                   : htmlBody
                 : undefined,

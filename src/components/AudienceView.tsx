@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { ArrowDownToLine, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { z } from "zod";
-import { parseRecipientFile } from "../domain/mailer";
+import { parseRecipientFile, sortRecipients } from "../domain/mailer";
 import { useMailerStore } from "../store/mailerStore";
 
 export function AudienceView() {
@@ -24,8 +24,10 @@ export function AudienceView() {
   const [editOrganisation, setEditOrganisation] = useState("");
   const [editLocation, setEditLocation] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
-  const visibleRecipients = recipients.filter((recipient) =>
-    `${recipient.name} ${recipient.email} ${recipient.phone ?? ""} ${recipient.organisation ?? ""} ${recipient.location ?? ""}`.toLowerCase().includes(search.toLowerCase()),
+  const visibleRecipients = sortRecipients(
+    recipients.filter((recipient) =>
+      `${recipient.name} ${recipient.email} ${recipient.phone ?? ""} ${recipient.organisation ?? ""} ${recipient.location ?? ""}`.toLowerCase().includes(search.toLowerCase()),
+    ),
   );
 
   const handleAdd = (event: FormEvent<HTMLFormElement>) => {

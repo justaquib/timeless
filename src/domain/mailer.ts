@@ -17,6 +17,14 @@ export interface Recipient {
   location?: string;
 }
 
+export function sortRecipients(list: Recipient[]): Recipient[] {
+  return [...list].sort((a, b) => {
+    const aKey = (a.name || a.email).toLowerCase();
+    const bKey = (b.name || b.email).toLowerCase();
+    return aKey.localeCompare(bKey) || a.email.localeCompare(b.email);
+  });
+}
+
 export interface MailTemplate {
   id: string;
   name: string;

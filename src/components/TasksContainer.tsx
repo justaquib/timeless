@@ -5,12 +5,18 @@ import { isTauri } from "@tauri-apps/api/core";
 import type { Task } from "../domain/tasks";
 import { deleteTask, getTasks, saveTask } from "../services/tasksApi";
 import { TasksView } from "./TasksView";
+import { AiTaskCustomizeModal } from "./AiTaskCustomizeModal";
 
-export function TasksContainer() {
+export function TasksContainer({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [aiCustomizeOpen, setAiCustomizeOpen] = useState(false);
 
   useEffect(() => {
     if (!isTauri()) {
@@ -69,10 +75,33 @@ export function TasksContainer() {
     void persist({ ...task, completed: !task.completed, updatedAt: Date.now() });
   };
 
-  const editTask = async (task: Task) => {
-    const saved = await persist({ ...task, updatedAt: Date.now() });
-    if (saved) toast.success("Task updated.");
-    return saved === true;
+  const startEdit = (task: Task) => {
+    setEditingTask(task);
+    setEditTitle(task.title);
+    setEditNotes(task.notes);
+    setEditSaving(false);
+  };
+
+  const cancelEdit = () => setEditingTask(null);
+
+  const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTask) return;
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedTitle || editSaving) return;
+
+    setEditSaving(true);
+    const saved = await persist({
+      ...editingTask,
+      title: trimmedTitle,
+      notes: editNotes.trim(),
+      updatedAt: Date.now(),
+    });
+    setEditSaving(false);
+    if (saved) {
+      setEditingTask(null);
+      toast.success("Task updated.");
+    }
   };
 
   const removeTask = async (id: string) => {
@@ -86,18 +115,43 @@ export function TasksContainer() {
     }
   };
 
+  const applyTaskNotes = (customNotes: string) => {
+    if (editingTask) setEditNotes(customNotes);
+    else setNotes(customNotes);
+    setAiCustomizeOpen(false);
+  };
+
   return (
-    <TasksView
-      loading={loading}
-      notes={notes}
-      onEditTask={editTask}
-      onNotesChange={setNotes}
-      onAddTask={(event) => void addTask(event)}
-      onTitleChange={setTitle}
-      onToggleTask={toggleTask}
-      onRemoveTask={(id) => void removeTask(id)}
-      tasks={tasks}
-      title={title}
-    />
+    <>
+      <TasksView
+        editingTask={editingTask}
+        editNotes={editNotes}
+        editSaving={editSaving}
+        editTitle={editTitle}
+        loading={loading}
+        notes={notes}
+        onAddTask={(event) => void addTask(event)}
+        onEditCancel={cancelEdit}
+        onEditSave={(event) => void saveEdit(event)}
+        onEditTask={startEdit}
+        onEditTitleChange={setEditTitle}
+        onEditNotesChange={setEditNotes}
+        onNotesChange={setNotes}
+        onRemoveTask={removeTask}
+        onTitleChange={setTitle}
+        onToggleTask={toggleTask}
+        onOpenAiCustomize={() => setAiCustomizeOpen(true)}
+        tasks={tasks}
+        title={title}
+      />
+      <AiTaskCustomizeModal
+        open={aiCustomizeOpen}
+        onClose={() => setAiCustomizeOpen(false)}
+        onApply={applyTaskNotes}
+        onOpenSettings={onOpenSettings}
+        notes={editingTask ? editNotes : notes}
+        title={editingTask ? editTitle : title}
+      />
+    </>
   );
 }

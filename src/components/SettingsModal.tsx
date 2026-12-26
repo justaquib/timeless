@@ -9,6 +9,7 @@ import { smtpSchema } from "../domain/mailer";
 import type { PublicSmtpSettings, SmtpFormValues } from "../domain/mailer";
 import { saveSmtpSettings, testSmtpConnection } from "../services/mailerApi";
 import { smtpSettingsQueryKey } from "../hooks/useSmtpSettings";
+import { AiSettingsSection } from "./AiSettingsSection";
 import { FieldError } from "./FieldError";
 
 export function SettingsModal({
@@ -258,6 +259,8 @@ export function SettingsModal({
             </div>
           </div>
         </form>
+
+        <AiSettingsSection />
       </section>
     </div>
   );

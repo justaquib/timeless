@@ -1,4 +1,5 @@
 import { Moon, Music2, PenLine, Sun } from "lucide-react";
+import { SchedulerSettings } from "./SchedulerSettings";
 import {
   MAX_DAILY_RECIPIENT_LIMIT,
   MAX_EMAIL_SIGNATURE_LENGTH,
@@ -18,6 +19,7 @@ export function PreferencesView({
   onSplashMusicChange,
   onEmailSignatureChange,
   onAutoIncludeSignatureChange,
+  onConfigureScheduler,
 }: {
   appearance: Appearance;
   dailyLimits: DailyLimits;
@@ -29,6 +31,7 @@ export function PreferencesView({
   onSplashMusicChange: (enabled: boolean) => void;
   onEmailSignatureChange: (signature: string) => void;
   onAutoIncludeSignatureChange: (enabled: boolean) => void;
+  onConfigureScheduler: (url: string, apiKey: string) => Promise<void>;
 }) {
   return (
     <div className="space-y-4">
@@ -156,6 +159,8 @@ export function PreferencesView({
           {splashMusicEnabled ? "On" : "Off"}
         </label>
       </section>
+
+      <SchedulerSettings onConfigure={onConfigureScheduler} />
     </div>
   );
 }

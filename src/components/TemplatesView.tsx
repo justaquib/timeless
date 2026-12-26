@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, FileText, Plus, Trash2 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { isTauri } from "@tauri-apps/api/core";
 import {
@@ -15,6 +15,7 @@ import type { MailTemplate } from "../domain/mailer";
 import { useMailerStore } from "../store/mailerStore";
 import { deleteTemplateAttachment, saveTemplateAttachment } from "../services/mailerApi";
 import { FieldError } from "./FieldError";
+import { RichTextEditor } from "./RichTextEditor";
 import { TemplateAttachments } from "./TemplateAttachments";
 
 export function TemplatesView({
@@ -32,7 +33,7 @@ export function TemplatesView({
   const activeTemplate = templates.find((template) => template.id === selectedTemplateId);
   const [attachments, setAttachments] = useState<MailAttachment[]>(activeTemplate?.attachments ?? []);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<TemplateFormValues>({
+  const { control, register, handleSubmit, reset, watch, formState: { errors } } = useForm<TemplateFormValues>({
     resolver: zodResolver(templateSchema),
     defaultValues: emptyTemplate,
   });
@@ -192,11 +193,24 @@ export function TemplatesView({
             <input className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" placeholder="A quick hello, {{name}}" {...register("subject")} />
             <FieldError>{errors.subject?.message}</FieldError>
           </label>
-          <label className="block text-xs font-semibold text-slate-600">
-            Message
-            <textarea className="mt-2 min-h-64 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200" placeholder={"Hi {{name}},\n\nWrite your message here..."} {...register("body")} />
-            <FieldError>{errors.body?.message}</FieldError>
-          </label>
+          <p className="mb-1.5 text-xs font-semibold text-slate-600">Message</p>
+          <Controller
+            control={control}
+            name="body"
+            render={({ field, fieldState }) => (
+              <>
+                <RichTextEditor
+                  id="template-body"
+                  label="Message"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder={"Hi {{name}},\n\nWrite your message here..."}
+                  textareaClassName="min-h-64 w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-normal leading-6 text-slate-700 outline-none focus:border-gray-500 focus:ring-4 focus:ring-gray-200"
+                />
+                <FieldError>{fieldState.error?.message}</FieldError>
+              </>
+            )}
+          />
           <TemplateAttachments
             attachments={attachments}
             onRemoveAttachment={(id) => setAttachments((current) => current.filter((file) => file.id !== id))}

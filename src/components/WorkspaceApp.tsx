@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
-import { Settings, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { toast } from "react-toastify";
 import { useMailerStore } from "../store/mailerStore";
 import { usePreferencesStore } from "../store/preferencesStore";
@@ -13,7 +13,7 @@ import { sectionDetails } from "../domain/workspace";
 import type { Section } from "../domain/workspace";
 import { ActivityView } from "./ActivityView";
 import { AudienceView } from "./AudienceView";
-import { ComposeView } from "./ComposeView";
+import { ComposePane } from "./ComposePane";
 import { DashboardContainer } from "./DashboardContainer";
 import { Sidebar } from "./Sidebar";
 import { TemplatesView } from "./TemplatesView";
@@ -27,6 +27,7 @@ import { VaultContainer } from "./VaultContainer";
 import { useGmailReplies } from "../hooks/useGmailReplies";
 import { sentMailHistoryQueryKey, useSentMailHistory } from "../hooks/useSentMailHistory";
 import { useSendQueue } from "../hooks/useSendQueue";
+import { useScheduledMail } from "../hooks/useScheduledMail";
 import { useMailSendQuota, useSmtpSettings } from "../hooks/useSmtpSettings";
 import { useRecipientSelection } from "../hooks/useRecipientSelection";
 
@@ -68,6 +69,7 @@ export function WorkspaceApp({
     () => useMailerStore.getState().templates[0]?.body ?? "",
   );
   const { queue, sending, send, stop, signature } = useSendQueue();
+  const scheduler = useScheduledMail();
   const templates = useMailerStore((state) => state.templates);
   const addTemplate = useMailerStore((state) => state.addTemplate);
   const updateTemplate = useMailerStore((state) => state.updateTemplate);
@@ -92,8 +94,15 @@ export function WorkspaceApp({
     toggleRecipient, removeRecipient, clearSelection } = useRecipientSelection();
   const activeRecipients = recipients;
   const selectedTemplate = templates.find((template) => template.id === selectedTemplateId);
-  const deliveryRecipientCount = (copies: EmailCopyRecipients) =>
-    activeRecipients.length * (1 + copies.ccEmails.length + copies.bccEmails.length);
+  const deliveryRecipientCount = (copies: EmailCopyRecipients) => activeRecipients.length * (1 + copies.ccEmails.length + copies.bccEmails.length);
+
+  const resetCompose = () => {
+    setDraftSubject("");
+    setDraftBody("");
+    setDraftCc("");
+    setDraftBcc("");
+    clearSelection(); setSelectedTemplateId("");
+  };
 
   useEffect(() => {
     if (activeSection === "follow-up") setFollowUpVisited(true);
@@ -163,6 +172,7 @@ export function WorkspaceApp({
         toast.warning(`${summary}${historyWarning}`);
       }
       else toast.success(summary);
+      if (result.sent > 0 && result.failed === 0 && !result.stopped) resetCompose();
     } catch (error) {
       toast.error(String(error));
     } finally {
@@ -260,9 +270,11 @@ export function WorkspaceApp({
           canConnectGmail={isTauri()}
           demoMode={demoMode}
           gmailAccount={gmailAccount}
+          description={sectionDetails[activeSection].description}
           onConnectGmail={onConnectGmail}
           onSignOut={onSignOut}
           smtpSettings={smtpSettings}
+          title={sectionDetails[activeSection].title}
         />
 
         <main className="mx-auto max-w-[1500px] px-4 py-5 pb-24 sm:px-6 lg:px-7">
@@ -272,25 +284,7 @@ export function WorkspaceApp({
               <span>Sample contacts and activity only. Email delivery is disabled.</span>
             </div>
           )}
-          {activeSection !== "tasks" && activeSection !== "vault" && (
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-semibold tracking-tight text-slate-900">{sectionDetails[activeSection].title}</h1>
-                <p className="mt-1 text-xs text-slate-500">{sectionDetails[activeSection].description}</p>
-              </div>
-              {activeSection === "compose" && (
-                <button
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-sm hover:border-gray-300 hover:text-gray-900"
-                  disabled={sending || demoMode}
-                  onClick={() => setSettingsOpen(true)}
-                  type="button"
-                >
-                  <Settings size={15} /> {demoMode ? "Demo account" : smtpSettings ? "Mail settings" : "Connect mail"}
-                </button>
-              )}
-            </div>
-          )}
-
+ 
           {activeSection === "dashboard" && (
             <DashboardContainer
               gmailAccount={gmailAccount}
@@ -315,31 +309,38 @@ export function WorkspaceApp({
             />
           )}
           {activeSection === "compose" && (
-            <ComposeView
+            <ComposePane
+              activeDailyLimit={activeDailyLimit}
               audienceCount={audience.length}
+              attachments={selectedTemplate?.attachments ?? []}
               bcc={draftBcc}
               body={draftBody}
-              demoMode={demoMode}
               cc={draftCc}
-              onOpenRecipientPicker={openPicker}
-              onRemoveRecipient={removeActiveRecipient}
+              demoMode={demoMode}
+              mailQuota={mailQuota && { ...mailQuota, resetInSeconds }}
               onGoToAudience={() => setActiveSection("audience")}
               onGoToTemplates={() => setActiveSection("templates")}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenRecipientPicker={openPicker}
+              onRemoveRecipient={removeActiveRecipient}
               onRequestSend={demoMode ? simulateDemoBatch : requestSend}
               onSaveDraft={saveFromCompose}
               onStop={stopSending}
-              queue={demoMode ? demoQueue : queue} signature={signature}
-              attachments={selectedTemplate?.attachments ?? []}
+              queue={demoMode ? demoQueue : queue}
               recipients={activeRecipients}
-              setBcc={setDraftBcc}
+              schedulerEnabled={scheduler.enabled && !demoMode && Boolean(smtpSettings)}
+              scheduledJobs={scheduler.jobs}
+              schedule={scheduler.schedule}
+              cancel={scheduler.cancel}
               selectedTemplateId={selectedTemplateId}
-              setCc={setDraftCc}
-              sending={sending}
-              setBody={setDraftBody}
               setSelectedTemplateId={selectTemplate}
-              setSubject={setDraftSubject}
+              setDraftBcc={setDraftBcc}
+              setDraftBody={setDraftBody}
+              setDraftCc={setDraftCc}
+              setDraftSubject={setDraftSubject}
+              sending={sending}
               smtpSettings={smtpSettings}
-              mailQuota={mailQuota && { ...mailQuota, resetInSeconds }}
+              signature={signature}
               subject={draftSubject}
               templates={templates}
             />
@@ -362,10 +363,9 @@ export function WorkspaceApp({
             />
           )}
           {activeSection === "scraper" && <WebScraperContainer />}
-          {activeSection === "tasks" && <TasksContainer />}
+          {activeSection === "tasks" && <TasksContainer onOpenSettings={() => setSettingsOpen(true)} />}
           {activeSection === "vault" && <VaultContainer />}
-          {activeSection === "preferences" && <PreferencesContainer />}
-
+          {activeSection === "preferences" && <PreferencesContainer onConfigureScheduler={scheduler.configure} />}
           <footer className="fixed bottom-0 left-[220px] right-0 z-10 border-t border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-7">
             <div className="mx-auto flex min-h-8 max-w-[1500px] flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
               <span>Timeless · Your workspace, your pace</span>

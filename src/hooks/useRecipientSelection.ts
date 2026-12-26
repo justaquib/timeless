@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { sortRecipients } from "../domain/mailer";
 import { useMailerStore } from "../store/mailerStore";
 
 export function useRecipientSelection() {
   const audience = useMailerStore((state) => state.recipients);
+  const sortedAudience = useMemo(() => sortRecipients(audience), [audience]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const recipients = audience.filter((recipient) => selectedIds.includes(recipient.id));
+  const recipients = useMemo(
+    () => sortedAudience.filter((recipient) => selectedIds.includes(recipient.id)),
+    [sortedAudience, selectedIds],
+  );
 
   useEffect(() => {
-    const audienceIds = new Set(audience.map((recipient) => recipient.id));
+    const audienceIds = new Set(sortedAudience.map((recipient) => recipient.id));
     setSelectedIds((current) => current.filter((id) => audienceIds.has(id)));
-  }, [audience]);
+  }, [sortedAudience]);
 
   const toggleRecipient = useCallback((id: string) => {
     setSelectedIds((current) =>
@@ -27,7 +32,7 @@ export function useRecipientSelection() {
   const clearSelection = useCallback(() => setSelectedIds([]), []);
 
   return {
-    audience,
+    audience: sortedAudience,
     recipients,
     selectedIds,
     pickerOpen,

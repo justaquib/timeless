@@ -1,6 +1,7 @@
 .task-card {
   display: flex;
   min-height: 210px;
+  height: 100%;
   flex-direction: column;
   border: 1px solid var(--task-border);
   border-radius: 1rem;
@@ -49,6 +50,44 @@
 
 .task-card__muted {
   color: var(--task-muted);
+}
+
+.task-card__notes {
+  color: var(--task-muted);
+  overflow-wrap: anywhere;
+}
+
+.task-card__notes p {
+  margin: 0 0 6px;
+}
+
+.task-card__notes > :last-child {
+  margin-bottom: 0;
+}
+
+.task-card__notes ul,
+.task-card__notes ol {
+  margin: 0 0 6px 16px;
+  padding: 0;
+}
+
+.task-card__notes li {
+  margin: 2px 0;
+}
+
+.task-card__notes blockquote {
+  margin: 0 0 6px;
+  padding-left: 8px;
+  border-left: 2px solid color-mix(in srgb, var(--task-accent) 45%, transparent);
+}
+
+.task-card__notes a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.task-card__notes img {
+  max-width: 100%;
 }
 
 .task-card__icon {

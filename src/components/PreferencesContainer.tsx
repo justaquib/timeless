@@ -1,7 +1,11 @@
 import { usePreferencesStore } from "../store/preferencesStore";
 import { PreferencesView } from "./PreferencesView";
 
-export function PreferencesContainer() {
+export function PreferencesContainer({
+  onConfigureScheduler,
+}: {
+  onConfigureScheduler: (url: string, apiKey: string) => Promise<void>;
+}) {
   const appearance = usePreferencesStore((state) => state.appearance);
   const dailyLimits = usePreferencesStore((state) => state.dailyLimits);
   const splashMusicEnabled = usePreferencesStore((state) => state.splashMusicEnabled);
@@ -25,6 +29,7 @@ export function PreferencesContainer() {
       onAutoIncludeSignatureChange={setAutoIncludeSignature}
       onSplashMusicChange={setSplashMusicEnabled}
       splashMusicEnabled={splashMusicEnabled}
+      onConfigureScheduler={onConfigureScheduler}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { Activity, ChevronDown, FileText, Gauge, Inbox, KeyRound, ListTodo, MessageSquareReply, MoreHorizontal, Search, Send, Settings, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import { Activity, FileText, Gauge, KeyRound, ListTodo, MessageSquareReply, MoreHorizontal, Search, Send, Settings, SlidersHorizontal, Sparkles, Users } from "lucide-react";
 import type { Section } from "../domain/workspace";
 import { useMailerStore } from "../store/mailerStore";
 import appIcon from "../assets/timeless-logo.png";
@@ -64,24 +64,11 @@ export function Sidebar({
         <img alt="" className="size-9 object-contain border! border-slate-200! rounded-xl" src={appIcon} />
         <div className="min-w-0">
           <p className="text-sm font-bold tracking-tight text-slate-900">Timeless</p>
-          <p className="whitespace-nowrap text-[9px] font-medium tracking-wide text-slate-400">PERSONAL WORKSPACE</p>
+          <p className="whitespace-nowrap text-[9px] font-medium tracking-wide text-slate-400">Timeless Workspace</p>
         </div>
         <button aria-label="More options" className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
           <MoreHorizontal size={18} />
         </button>
-      </div>
-
-      <div className="mt-6 rounded-xl bg-slate-50 p-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-white text-black shadow-sm">
-            <Inbox size={17} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-slate-800">Personal workspace</p>
-            <p className="mt-0.5 text-[11px] text-slate-500">Your personal space</p>
-          </div>
-          <ChevronDown size={15} className="text-slate-400" />
-        </div>
       </div>
 
       <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace</p>

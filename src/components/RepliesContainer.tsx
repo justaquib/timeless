@@ -16,7 +16,7 @@ import type {
   SentMailRecord,
 } from "../domain/mailer";
 import {
-  clearSavedGmailMail,
+  deleteGmailReplyThread,
   getGmailReplyAttachment,
 } from "../services/mailerApi";
 import type { useGmailReplies } from "../hooks/useGmailReplies";
@@ -42,6 +42,8 @@ export function RepliesContainer({
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [templatesSidebarOpen, setTemplatesSidebarOpen] = useState(false);
+  const [threadViewModalOpen, setThreadViewModalOpen] = useState(false);
+  const [expandedThread, setExpandedThread] = useState<GmailReplyThread | null>(null);
   const threads = repliesQuery.data?.threads ?? [];
   const followUpStatuses = repliesQuery.data?.followUpStatuses ?? {};
   const followUps = groupGmailFollowUps(threads, followUpStatuses);
@@ -145,18 +147,18 @@ export function RepliesContainer({
     }
   };
 
-  const clearSavedMail = async () => {
-    if (
-      !gmailAccount
-      || !window.confirm("Clear all locally saved Gmail conversations and attachments?")
-    ) {
+  const deleteThread = async (threadId: string) => {
+    if (!gmailAccount || !window.confirm("Delete this conversation?")) {
       return;
     }
     try {
-      await clearSavedGmailMail(gmailAccount);
-      toast.success("Saved Gmail mail was cleared.");
+      await deleteGmailReplyThread({ accountEmail: gmailAccount, threadId });
+      toast.success("Conversation deleted.");
+      setSelectedThreadId(null);
+      setReplyDraft("");
+      void repliesQuery.refetch();
     } catch (error) {
-      toast.error(`Could not clear saved Gmail mail: ${String(error)}`);
+      toast.error(`Could not delete conversation: ${String(error)}`);
     }
   };
 
@@ -190,13 +192,11 @@ export function RepliesContainer({
       }
       loading={repliesQuery.isLoading}
       onConnect={onConnect}
-      onClearSavedMail={clearSavedMail}
       onDraftChange={setReplyDraft}
       onDownloadAttachment={(thread, message, attachment) =>
         void downloadAttachment(thread, message, attachment)
       }
       onReconnect={onReconnect}
-      onRefresh={() => void repliesQuery.refresh()}
       onSelectThread={(threadId) => {
         setSelectedThreadId(threadId);
         setReplyDraft("");
@@ -207,8 +207,9 @@ export function RepliesContainer({
       selectedThread={selectedThread}
       signature={signature}
       smtpFromEmail={smtpSettings?.fromEmail}
-      refreshing={repliesQuery.isFetching}
       smtpReady={Boolean(smtpSettings)}
+      refreshing={repliesQuery.isFetching}
+      onRefresh={() => void repliesQuery.refresh()}
       categories={followUps}
       batches={visibleBatches}
       category={category}
@@ -221,6 +222,11 @@ export function RepliesContainer({
         setSelectedThreadId(null);
         setReplyDraft("");
       }}
+      threadViewModalOpen={threadViewModalOpen}
+      setThreadViewModalOpen={setThreadViewModalOpen}
+      expandedThread={expandedThread}
+      setExpandedThread={setExpandedThread}
+      deleteThread={deleteThread}
       threads={visibleThreads}
     />
   );
