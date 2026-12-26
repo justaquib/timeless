@@ -77,6 +77,7 @@ export interface SentMailRecord {
   recipientName: string;
   subject: string;
   sentAt: number;
+  body?: string;
 }
 
 export function countSuccessfulSends(

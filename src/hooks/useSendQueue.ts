@@ -86,6 +86,12 @@ export function useSendQueue() {
         );
 
         const personalizedSubject = renderTokens(subject, recipient);
+        const personalizedBody = signatureIncluded
+          ? appendSignature(
+              renderTokens(body, recipient),
+              renderTokens(emailSignature, recipient),
+            )
+          : renderTokens(body, recipient);
         try {
           const receipt = await sendEmail({
             dailyLimit,
@@ -95,12 +101,7 @@ export function useSendQueue() {
             bccEmails,
             batchId,
             subject: personalizedSubject,
-            body: signatureIncluded
-              ? appendSignature(
-                  renderTokens(body, recipient),
-                  renderTokens(emailSignature, recipient),
-                )
-              : renderTokens(body, recipient),
+            body: personalizedBody,
             htmlBody: htmlBody
                 ? signatureIncluded
                   ? `${htmlBody}<br><br>${emailSignature
@@ -130,6 +131,7 @@ export function useSendQueue() {
               recipientName: recipient.name,
               subject: personalizedSubject,
               sentAt: receipt.sentAt * 1_000,
+              body: personalizedBody,
             });
           } catch (error) {
             historySaveErrors.push(error instanceof Error ? error.message : String(error));
