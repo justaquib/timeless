@@ -6,13 +6,16 @@ import { toast } from "react-toastify";
 import { useMailerStore } from "../store/mailerStore";
 import { usePreferencesStore } from "../store/preferencesStore";
 import { countSuccessfulSends, parseEmailAddressList } from "../domain/mailer";
+import type { Recipient } from "../domain/mailer";
 import { mailQuotaBlockReason } from "../domain/mailLimits";
 import type { EmailCopyRecipients, QueueItem, SentPeriod } from "../domain/mailer";
+import type { SentBatch } from "../domain/sentBatches";
 import { createDemoSentMail, demoSmtpSettings } from "../domain/demo";
 import { sectionDetails } from "../domain/workspace";
 import type { Section } from "../domain/workspace";
 import { ActivityView } from "./ActivityView";
 import { AudienceView } from "./AudienceView";
+import { BatchModal } from "./BatchModal";
 import { ComposePane } from "./ComposePane";
 import { DashboardContainer } from "./DashboardContainer";
 import { Sidebar } from "./Sidebar";
@@ -27,6 +30,7 @@ import { VaultContainer } from "./VaultContainer";
 import { useGmailReplies } from "../hooks/useGmailReplies";
 import { sentMailHistoryQueryKey, useSentMailHistory } from "../hooks/useSentMailHistory";
 import { useSendQueue } from "../hooks/useSendQueue";
+import { useComposeDraft } from "../hooks/useComposeDraft";
 import { useScheduledMail } from "../hooks/useScheduledMail";
 import { useMailSendQuota, useSmtpSettings } from "../hooks/useSmtpSettings";
 import { useRecipientSelection } from "../hooks/useRecipientSelection";
@@ -46,8 +50,6 @@ export function WorkspaceApp({
   onSignOut: () => void;
   onConnectGmail: () => void;
 }) {
-  const [draftCc, setDraftCc] = useState("");
-  const [draftBcc, setDraftBcc] = useState("");
   const [copyRecipients, setCopyRecipients] = useState<EmailCopyRecipients>({
     ccEmails: [],
     bccEmails: [],
@@ -59,15 +61,26 @@ export function WorkspaceApp({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [demoQueue, setDemoQueue] = useState<QueueItem[]>([]);
   const [demoSentMail] = useState(createDemoSentMail);
-  const [selectedTemplateId, setSelectedTemplateId] = useState(
-    () => useMailerStore.getState().templates[0]?.id ?? "",
-  );
-  const [draftSubject, setDraftSubject] = useState(
-    () => useMailerStore.getState().templates[0]?.subject ?? "",
-  );
-  const [draftBody, setDraftBody] = useState(
-    () => useMailerStore.getState().templates[0]?.body ?? "",
-  );
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchForModal, setBatchForModal] = useState<SentBatch | null>(null);
+  const {
+    selectedTemplateId,
+    setSelectedTemplateId,
+    draftSubject,
+    setDraftSubject,
+    draftBody,
+    setDraftBody,
+    draftCc,
+    setDraftCc,
+    draftBcc,
+    setDraftBcc,
+    resetDraft,
+    selectTemplate,
+  } = useComposeDraft({
+    onSelectTemplate: () => {
+      if (demoMode) setDemoQueue([]);
+    },
+  });
   const { queue, sending, send, stop, signature } = useSendQueue();
   const scheduler = useScheduledMail();
   const templates = useMailerStore((state) => state.templates);
@@ -96,39 +109,79 @@ export function WorkspaceApp({
   const selectedTemplate = templates.find((template) => template.id === selectedTemplateId);
   const deliveryRecipientCount = (copies: EmailCopyRecipients) => activeRecipients.length * (1 + copies.ccEmails.length + copies.bccEmails.length);
 
-  const resetCompose = () => {
-    setDraftSubject("");
-    setDraftBody("");
-    setDraftCc("");
-    setDraftBcc("");
-    clearSelection(); setSelectedTemplateId("");
-  };
-
   useEffect(() => {
     if (activeSection === "follow-up") setFollowUpVisited(true);
   }, [activeSection]);
 
-  useEffect(() => {
-    if (!templates.length) {
-      setSelectedTemplateId("");
-      setDraftSubject("");
-      setDraftBody("");
+  const addRecipients = useMailerStore((state) => state.addRecipients);
+  const removeRecipientFromStore = useMailerStore((state) => state.removeRecipient);
+  const updateRecipientInStore = useMailerStore((state) => state.updateRecipient);
+
+  const openBatchModal = (batch: SentBatch) => {
+    setBatchForModal(batch);
+    setBatchModalOpen(true);
+  };
+
+  const closeBatchModal = () => setBatchModalOpen(false);
+
+  const sendBatchFollowUp = async (draft: {
+    subject: string;
+    body: string;
+    ccEmails: string[];
+    bccEmails: string[];
+    recipients: Recipient[];
+  }) => {
+    if (demoMode) {
+      toast.info("Sending is disabled in this demo preview.");
       return;
     }
-    if (selectedTemplateId && !templates.some((template) => template.id === selectedTemplateId)) {
-      const firstTemplate = templates[0];
-      setSelectedTemplateId(firstTemplate.id);
-      setDraftSubject(firstTemplate.subject);
-      setDraftBody(firstTemplate.body);
+    if (!smtpSettings) {
+      toast.error("Configure your SMTP account before sending.");
+      setSettingsOpen(true);
+      return;
     }
-  }, [templates, selectedTemplateId]);
-
-  const selectTemplate = (id: string) => {
-    if (demoMode) setDemoQueue([]);
-    setSelectedTemplateId(id);
-    const template = templates.find((item) => item.id === id);
-    setDraftSubject(template?.subject ?? "");
-    setDraftBody(template?.body ?? "");
+    const reason = mailQuotaBlockReason(mailQuota, mailQuotaError, draft.recipients.length);
+    if (reason) {
+      toast.error(reason);
+      return;
+    }
+    try {
+      const result = await send({
+        recipients: draft.recipients,
+        dailyLimit: activeDailyLimit,
+        ccEmails: draft.ccEmails,
+        bccEmails: draft.bccEmails,
+        subject: draft.subject,
+        body: draft.body,
+        attachments: selectedTemplate?.attachments ?? [],
+        fromEmail: smtpSettings.fromEmail,
+      });
+      const summary = `${result.sent} follow-up${result.sent === 1 ? "" : "s"} sent${result.failed ? `, ${result.failed} failed` : ""}${result.stopped ? ", sequence stopped" : ""}.`;
+      if (result.failed || result.historySaveErrors.length) {
+        const historyWarning = result.historySaveErrors.length
+          ? ` ${result.historySaveErrors.length} sent message(s) could not be saved to local history: ${result.historySaveErrors[0]}`
+          : "";
+        toast.warning(`${summary}${historyWarning}`);
+      } else {
+        toast.success(summary);
+      }
+      if (result.sent > 0) {
+        closeBatchModal();
+      }
+    } catch (error) {
+      toast.error(String(error));
+    } finally {
+      if (isTauri()) {
+        void queryClient.invalidateQueries({ queryKey: ["mail-send-quota"] });
+      }
+      if (gmailAccount) {
+        void queryClient.invalidateQueries({ queryKey: ["gmail-reply-count", gmailAccount] });
+        void queryClient.invalidateQueries({ queryKey: ["gmail-replies", gmailAccount] });
+      }
+      if (isTauri()) {
+        void queryClient.invalidateQueries({ queryKey: sentMailHistoryQueryKey });
+      }
+    }
   };
 
   const removeActiveRecipient = (id: string) => {
@@ -172,7 +225,10 @@ export function WorkspaceApp({
         toast.warning(`${summary}${historyWarning}`);
       }
       else toast.success(summary);
-      if (result.sent > 0 && result.failed === 0 && !result.stopped) resetCompose();
+      if (result.sent > 0 && result.failed === 0 && !result.stopped) {
+        resetDraft();
+        clearSelection();
+      }
     } catch (error) {
       toast.error(String(error));
     } finally {
@@ -357,6 +413,7 @@ export function WorkspaceApp({
             <ActivityView
               canRecoverGmailSent={canRecover}
               failedQueue={queue.filter((item) => item.status === "failed")}
+              onManageBatch={openBatchModal}
               onRecoverGmailSent={recover}
               recoveringGmailSent={recovering}
               sentMail={visibleSentMail}
@@ -396,6 +453,18 @@ export function WorkspaceApp({
         selectedIds={selectedIds}
         sending={sending}
         settingsOpen={settingsOpen}
+      />
+
+      <BatchModal
+        open={batchModalOpen}
+        onClose={closeBatchModal}
+        batch={batchForModal}
+        audience={audience}
+        sending={sending}
+        onAddRecipient={(recipient) => addRecipients([recipient])}
+        onUpdateRecipient={updateRecipientInStore}
+        onRemoveRecipient={removeRecipientFromStore}
+        onSendFollowUp={sendBatchFollowUp}
       />
     </div>
   );

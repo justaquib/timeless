@@ -1,17 +1,14 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, MailCheck, RefreshCw, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, MailCheck, Pencil, RefreshCw, Search } from "lucide-react";
 import type { QueueItem, SentMailRecord } from "../domain/mailer";
+import { groupSentMailByBatch } from "../domain/sentBatches";
+import type { SentBatch } from "../domain/sentBatches";
 import { DeliveryIcon } from "./DeliveryIcon";
 import { Modal } from "./Modal";
+import { SentMessageRow } from "./SentMessageRow";
+import { formatReceivedAt } from "./replyFormatting";
 
 const PAGE_SIZE = 50;
-
-function formatSentAt(timestamp: number) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(timestamp);
-}
 
 function sentMailMatches(message: SentMailRecord, query: string) {
   const haystack = `${message.recipientName ?? ""} ${message.recipientEmail ?? ""} ${message.subject ?? ""} ${message.fromEmail ?? ""}`.toLowerCase();
@@ -36,12 +33,14 @@ export function ActivityView({
   canRecoverGmailSent,
   onRecoverGmailSent,
   recoveringGmailSent,
+  onManageBatch,
 }: {
   sentMail: SentMailRecord[];
   failedQueue: QueueItem[];
   canRecoverGmailSent: boolean;
   onRecoverGmailSent: () => void;
   recoveringGmailSent: boolean;
+  onManageBatch: (batch: SentBatch) => void;
 }) {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
@@ -53,10 +52,12 @@ export function ActivityView({
     return sentMail.filter((message) => sentMailMatches(message, normalizedQuery));
   }, [sentMail, query]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredMail.length / PAGE_SIZE));
+  const filteredBatches = useMemo(() => groupSentMailByBatch(filteredMail), [filteredMail]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredBatches.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const pageMail = filteredMail.slice(startIndex, startIndex + PAGE_SIZE);
+  const pageBatches = filteredBatches.slice(startIndex, startIndex + PAGE_SIZE);
 
   const goToPage = (nextPage: number) => {
     setPage(Math.min(Math.max(1, nextPage), totalPages));
@@ -70,6 +71,7 @@ export function ActivityView({
             <h2 className="text-sm font-semibold text-slate-900">Sent mail</h2>
             <p className="mt-1 text-xs text-slate-500">
               {sentMail.length} successful message{sentMail.length === 1 ? "" : "s"} saved on this device.
+              Messages sent together are grouped as one batch.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -104,41 +106,51 @@ export function ActivityView({
           filteredMail.length ? (
             <>
               <div className="divide-y divide-slate-100">
-                {pageMail.map((message) => (
-                  <article
-                    className="flex w-full cursor-pointer items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
-                    key={message.messageId}
-                    onClick={() => setSelectedMessage(message)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelectedMessage(message);
-                      }
-                    }}
-                  >
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                      <MailCheck size={17} />
+                {pageBatches.map((batch) => (
+                  <section key={batch.id}>
+                    <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 py-2.5">
+                        <Layers className="shrink-0 text-slate-400" size={14} />
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Send batch
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {batch.messages.length} message{batch.messages.length === 1 ? "" : "s"}
+                        </span>
+                        {batch.messages[0]?.subject && (
+                          <span className="min-w-0 truncate text-xs text-slate-500">
+                            {batch.messages[0].subject}
+                          </span>
+                        )}
+                        <time
+                          className="ml-auto shrink-0 text-[11px] text-slate-400"
+                          dateTime={new Date(batch.sentAt).toISOString()}
+                        >
+                          {formatReceivedAt(batch.sentAt)}
+                        </time>
+                        <button
+                          aria-label="Manage batch recipients and send follow-up"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                          onClick={() => onManageBatch(batch)}
+                          type="button"
+                        >
+                          <Pencil size={13} />
+                          Manage batch
+                        </button>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-slate-800">
-                        {message.recipientName || message.recipientEmail}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {message.recipientEmail} · {message.subject}
-                      </p>
-                      <p className="mt-1 truncate text-[10px] text-slate-400">From {message.fromEmail}</p>
-                    </div>
-                    <time className="shrink-0 text-[11px] text-slate-400" dateTime={new Date(message.sentAt).toISOString()}>
-                      {formatSentAt(message.sentAt)}
-                    </time>
-                  </article>
+                    {batch.messages.map((message) => (
+                      <SentMessageRow
+                        key={message.messageId}
+                        message={message}
+                        onSelect={setSelectedMessage}
+                      />
+                    ))}
+                  </section>
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
                 <p className="text-[11px] text-slate-500">
-                  Showing {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, filteredMail.length)} of {filteredMail.length}
+                  Showing {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, filteredBatches.length)} of{" "}
+                  {filteredBatches.length} batch{filteredBatches.length === 1 ? "" : "es"}
                 </p>
                 <div className="flex items-center gap-1">
                   <button
@@ -248,7 +260,7 @@ export function ActivityView({
               <dt className="text-xs font-semibold text-slate-500">Subject</dt>
               <dd className="min-w-0 break-words text-sm text-slate-800">{selectedMessage.subject}</dd>
               <dt className="text-xs font-semibold text-slate-500">Sent at</dt>
-              <dd className="min-w-0 text-sm text-slate-800">{formatSentAt(selectedMessage.sentAt)}</dd>
+              <dd className="min-w-0 text-sm text-slate-800">{formatReceivedAt(selectedMessage.sentAt)}</dd>
               <dt className="text-xs font-semibold text-slate-500">Message ID</dt>
               <dd className="min-w-0 break-all text-xs text-slate-500">{selectedMessage.messageId}</dd>
               {selectedMessage.batchId && (
